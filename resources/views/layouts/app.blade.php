@@ -443,9 +443,9 @@
                         <input type="text" placeholder="Search devices, alerts...">
                     </div>
                     @if(Auth::user() && Auth::user()->isAdmin() && (request()->is('/') || request()->is('dashboard*')))
-                        <div class="header-user-filter">
-                            <i class="fa-solid fa-user-tag select-icon"></i>
-                            <select id="headerUserSelect" class="form-control-select" onchange="filterDashboardByUser(this.value)">
+                        <div class="header-user-filter header-zone-field">
+                            <i class="fa-solid fa-user-tag"></i>
+                            <select id="headerUserSelect" class="header-zone-select {{ request()->query('user_id') ? 'is-set' : '' }}" onchange="filterDashboardByUser(this.value)" aria-label="Filter by customer">
                                 <option value="">All Devices</option>
                                 @foreach($dashboardUsers ?? [] as $dbUser)
                                     <option value="{{ $dbUser->id }}" {{ request()->query('user_id') == $dbUser->id ? 'selected' : '' }}>
