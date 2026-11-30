@@ -11,6 +11,8 @@ class AlertActivity extends Model
 
     public const ACTION_CONVERTED_TO_ALARM = 'converted_to_alarm';
 
+    public const ACTION_CONVERTED_TO_INCIDENT = 'converted_to_incident';
+
     public const ACTION_RESOLVED = 'resolved';
 
     public const ACTION_CLOSED = 'closed';
@@ -40,6 +42,7 @@ class AlertActivity extends Model
         return match ($this->action) {
             self::ACTION_ACKNOWLEDGED => 'Acknowledged',
             self::ACTION_CONVERTED_TO_ALARM => 'Converted to Alarm',
+            self::ACTION_CONVERTED_TO_INCIDENT => 'Converted to Incident',
             self::ACTION_RESOLVED => 'Resolved',
             self::ACTION_CLOSED => 'Closed',
             self::ACTION_CREATED => 'Created',

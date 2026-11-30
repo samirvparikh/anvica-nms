@@ -48,6 +48,8 @@ class Alert extends Model
         'acknowledged_at',
         'acknowledged_by',
         'converted_to_alarm_at',
+        'converted_to_incident_at',
+        'incident_ticket_id',
     ];
 
     protected function casts(): array
@@ -57,7 +59,20 @@ class Alert extends Model
             'resolved_at' => 'datetime',
             'acknowledged_at' => 'datetime',
             'converted_to_alarm_at' => 'datetime',
+            'converted_to_incident_at' => 'datetime',
         ];
+    }
+
+    public function isConvertedToIncident(): bool
+    {
+        return $this->converted_to_incident_at !== null
+            || $this->incident_ticket_id !== null
+            || $this->converted_to_alarm_at !== null;
+    }
+
+    public function incidentTicket(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class, 'incident_ticket_id');
     }
 
     public function device(): BelongsTo

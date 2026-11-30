@@ -3,9 +3,9 @@
 @section('content')
 @php
     $deviceName = $alert->device?->name ?? 'Unknown';
-    $isConverted = $alert->converted_to_alarm_at !== null;
+    $isConverted = $alert->isConvertedToIncident();
     $statusLabel = $isConverted
-        ? 'Alarm'
+        ? 'Incident'
         : ($alert->status === \App\Models\Alert::STATUS_OPEN
             ? ($alert->acknowledged_at ? 'Acknowledged' : 'Open')
             : 'Resolved');
@@ -96,8 +96,19 @@
                 <td>{{ $alert->resolved_at?->format('M d, Y h:i A') ?? '—' }}</td>
             </tr>
             <tr>
-                <th>Converted to Alarm</th>
-                <td>{{ $alert->converted_to_alarm_at?->format('M d, Y h:i A') ?? '—' }}</td>
+                <th>Converted to Incident</th>
+                <td>
+                    @if($alert->isConvertedToIncident())
+                        {{ ($alert->converted_to_incident_at ?? $alert->converted_to_alarm_at)?->format('M d, Y h:i A') ?? '—' }}
+                        @if($alert->incidentTicket)
+                            <a href="{{ ($alert->incidentTicket->type ?? 'incident') === 'ticket' ? route('tickets.index') : route('incidents.index') }}" style="margin-left:0.5rem;color:var(--primary);font-weight:600;">
+                                {{ $alert->incidentTicket->ticket_number }}
+                            </a>
+                        @endif
+                    @else
+                        —
+                    @endif
+                </td>
             </tr>
         </tbody>
     </table>
@@ -126,7 +137,7 @@
                     <td style="font-weight:600;">{{ $activity->actionLabel() }}</td>
                     <td>
                         @if($activity->status)
-                            <span class="status-badge {{ $activity->action === \App\Models\AlertActivity::ACTION_CONVERTED_TO_ALARM ? 'down' : 'up' }}">
+                            <span class="status-badge {{ in_array($activity->action, [\App\Models\AlertActivity::ACTION_CONVERTED_TO_ALARM, \App\Models\AlertActivity::ACTION_CONVERTED_TO_INCIDENT], true) ? 'down' : 'up' }}">
                                 {{ ucfirst(str_replace('_', ' ', $activity->status)) }}
                             </span>
                         @else
@@ -162,7 +173,6 @@
                     <label for="alertActionStatus">Status <span style="color:#dc2626;">*</span></label>
                     <select name="action" id="alertActionStatus" class="form-control" required>
                         <option value="acknowledged" @selected(! $alert->acknowledged_at)>Acknowledged</option>
-                        <option value="convert_to_alarm">Convert to Alarm</option>
                         <option value="resolved" @selected($alert->acknowledged_at)>Resolve</option>
                     </select>
                 </div>

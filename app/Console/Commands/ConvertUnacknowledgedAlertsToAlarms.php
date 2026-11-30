@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\CronLog;
-use App\Services\AlertToAlarmConverter;
+use App\Services\AlertToIncidentConverter;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -11,16 +11,17 @@ class ConvertUnacknowledgedAlertsToAlarms extends Command
 {
     protected $signature = 'alerts:convert-to-alarms';
 
-    protected $description = 'Convert open alerts not acknowledged within 15 minutes into alarms';
+    protected $description = 'Legacy alias — converts unacknowledged alerts into incidents';
 
-    public function handle(AlertToAlarmConverter $converter): int
+    public function handle(AlertToIncidentConverter $converter): int
     {
+        $this->warn('alerts:convert-to-alarms is deprecated. Use alerts:convert-to-incidents.');
+
         $log = CronLog::start($this->getName());
 
         try {
             $count = $converter->convertExpiredAlerts();
-
-            $message = "Converted {$count} alert(s) to alarm(s).";
+            $message = "Converted {$count} alert(s) to incident(s).";
             $this->info($message);
             $log->markSuccess($message, $count);
 

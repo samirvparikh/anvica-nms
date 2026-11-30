@@ -6,6 +6,7 @@ use App\Models\Device;
 use App\Models\SlaPolicy;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\IncidentToTicketService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -13,7 +14,10 @@ class TicketController extends Controller
 {
     public function ticketsIndex(Request $request)
     {
-        $tickets = Ticket::with('assignedTo')->latest()->get();
+        $tickets = Ticket::with('assignedTo')
+            ->where('type', 'ticket')
+            ->latest()
+            ->get();
 
         return view('service-desk.tickets.index', compact('tickets'));
     }
@@ -106,6 +110,19 @@ class TicketController extends Controller
         $ticket->save();
 
         return redirect()->route('incidents.index')->with('success', 'Incident created successfully.');
+    }
+
+    public function convertIncidentToTicket(Request $request, Ticket $ticket, IncidentToTicketService $converter)
+    {
+        abort_unless($ticket->type === 'incident', 404);
+
+        $validated = $request->validate([
+            'remarks' => 'nullable|string|max:2000',
+        ]);
+
+        $message = $converter->convert($ticket, $request->user(), $validated['remarks'] ?? null);
+
+        return redirect()->route('tickets.index')->with('success', $message);
     }
 
     public function problemsIndex(Request $request)

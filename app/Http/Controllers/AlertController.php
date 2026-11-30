@@ -46,7 +46,7 @@ class AlertController extends Controller
         abort_unless($this->userScope->canAccessDevice($request->user(), $alert->device), 403);
 
         $validated = $request->validate([
-            'action' => 'required|in:acknowledged,convert_to_alarm,resolved',
+            'action' => 'required|in:acknowledged,resolved',
             'remarks' => 'nullable|string|max:2000',
         ], [], [
             'action' => 'status',
@@ -68,7 +68,7 @@ class AlertController extends Controller
      */
     public function show(Request $request, Alert $alert)
     {
-        $alert->load(['device', 'servicePoint', 'acknowledgedBy', 'activities.user']);
+        $alert->load(['device', 'servicePoint', 'acknowledgedBy', 'activities.user', 'incidentTicket']);
         abort_unless($this->userScope->canAccessDevice($request->user(), $alert->device), 403);
 
         return view('alerts.show', [

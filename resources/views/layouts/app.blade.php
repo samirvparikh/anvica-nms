@@ -24,7 +24,7 @@
         $isProfileActive = request()->is('profile*');
         $isAdmin = $authUser->isAdmin();
         $isSuperAdmin = $authUser->isSuperAdmin();
-        $navSectionMonitoring = request()->is('/') || request()->is('dashboard*') || request()->is('alarms*') || request()->is('maps*') || request()->is('monitoring*') || request()->is('reports*') || (request()->is('alerts*') && ! request()->is('alerts/manage'));
+        $navSectionMonitoring = request()->is('/') || request()->is('dashboard*') || request()->is('maps*') || request()->is('monitoring*') || request()->is('reports*') || (request()->is('alerts*') && ! request()->is('alerts/manage'));
         $navSectionServiceDesk = request()->is('tickets*') || request()->is('incidents*') || request()->is('problems*') || request()->is('changes*') || request()->is('knowledge-base*');
         $navSectionMaintenance = request()->is('maintenance/preventive*') || request()->is('maintenance/calendar*') || request()->is('maintenance/windows*');
         $navSectionInventory = request()->is('inventory*');
@@ -88,17 +88,6 @@
                                 <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
                             </svg>
                             <span class="nav-link-text">Alerts</span>
-                        </a>
-                    </li>
-
-                    <li>
-                        <a href="{{ route('alarms.index') }}" class="nav-link {{ request()->is('alarms') ? 'active' : '' }}" title="Alarms">
-                            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                                <line x1="12" y1="9" x2="12" y2="13"/>
-                                <line x1="12" y1="17" x2="12.01" y2="17"/>
-                            </svg>
-                            <span class="nav-link-text">Alarms</span>
                         </a>
                     </li>
 
@@ -507,28 +496,28 @@
                         </div>
                     </div>
 
-                    <!-- Alarms Notifications -->
-                    <div class="notification-widget" id="alarmNotificationWidget" data-notification-widget>
-                        <button class="notification-btn" id="alarmNotificationTrigger" aria-expanded="false" aria-haspopup="true" aria-label="Toggle alarm notifications" title="Alarms">
+                    <!-- Incidents Notifications -->
+                    <div class="notification-widget" id="incidentNotificationWidget" data-notification-widget>
+                        <button class="notification-btn" id="incidentNotificationTrigger" aria-expanded="false" aria-haspopup="true" aria-label="Toggle incident notifications" title="Incidents">
                             <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                                 <line x1="12" y1="9" x2="12" y2="13"/>
                                 <line x1="12" y1="17" x2="12.01" y2="17"/>
                             </svg>
                         </button>
-                        @if(($activeAlarmsCount ?? 0) > 0)
-                            <span class="notification-badge">{{ $activeAlarmsCount }}</span>
+                        @if(($activeIncidentsCount ?? 0) > 0)
+                            <span class="notification-badge">{{ $activeIncidentsCount }}</span>
                         @endif
 
-                        <div class="notification-dropdown" id="alarmNotificationDropdown">
+                        <div class="notification-dropdown" id="incidentNotificationDropdown">
                             <div class="dropdown-header">
-                                <h3>Alarms</h3>
-                                @if(($activeAlarmsCount ?? 0) > 0)
-                                    <span class="badge">{{ $activeAlarmsCount }} Active</span>
+                                <h3>Incidents</h3>
+                                @if(($activeIncidentsCount ?? 0) > 0)
+                                    <span class="badge">{{ $activeIncidentsCount }} Active</span>
                                 @endif
                             </div>
                             <div class="dropdown-body">
-                                @forelse($headerAlarmNotifications ?? [] as $notification)
+                                @forelse($headerIncidentNotifications ?? [] as $notification)
                                     <a href="{{ $notification['url'] }}" class="notification-item {{ $notification['severity'] }}">
                                         <div class="notification-icon">
                                             @if($notification['severity'] === 'critical')
@@ -548,12 +537,12 @@
                                 @empty
                                     <div class="empty-state">
                                         <i class="fa-regular fa-bell-slash" style="font-size: 1.5rem; margin-bottom: 0.5rem; display: block; color: var(--text-muted);"></i>
-                                        <p>No active alarms</p>
+                                        <p>No active incidents</p>
                                     </div>
                                 @endforelse
                             </div>
                             <div class="dropdown-footer">
-                                <a href="{{ route('alarms.index') }}">View All Alarms</a>
+                                <a href="{{ route('incidents.index') }}">View All Incidents</a>
                             </div>
                         </div>
                     </div>

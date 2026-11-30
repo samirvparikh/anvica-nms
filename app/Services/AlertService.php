@@ -25,12 +25,9 @@ class AlertService
 
     public function __construct(
         protected AlertRepository $alertRepository,
-        protected AlertToAlarmConverter $alertToAlarmConverter,
     ) {}
 
     public const ACTION_ACKNOWLEDGED = 'acknowledged';
-
-    public const ACTION_CONVERT_TO_ALARM = 'convert_to_alarm';
 
     public const ACTION_RESOLVED = 'resolved';
 
@@ -41,7 +38,6 @@ class AlertService
     {
         return match ($action) {
             self::ACTION_ACKNOWLEDGED => $this->acknowledgeAlert($alert, $user, $remarks),
-            self::ACTION_CONVERT_TO_ALARM => $this->convertAlertToAlarm($alert, $user, $remarks),
             self::ACTION_RESOLVED => $this->resolveAlert($alert, $user, $remarks),
             default => throw new InvalidArgumentException('Invalid alert action.'),
         };
@@ -71,27 +67,14 @@ class AlertService
         return 'Alert acknowledged successfully.';
     }
 
-    public function convertAlertToAlarm(Alert $alert, User $user, ?string $remarks = null): string
-    {
-        if ($alert->converted_to_alarm_at !== null) {
-            return 'Alert is already converted to an alarm.';
-        }
-
-        $converted = $this->alertToAlarmConverter->convertAlert($alert, $user, $remarks);
-
-        return $converted
-            ? 'Alert converted to alarm successfully.'
-            : 'Alert could not be converted to an alarm.';
-    }
-
     public function resolveAlert(Alert $alert, User $user, ?string $remarks = null): string
     {
-        if ($alert->status === Alert::STATUS_CLOSED && $alert->converted_to_alarm_at === null) {
+        if ($alert->status === Alert::STATUS_CLOSED && ! $alert->isConvertedToIncident()) {
             return 'Alert is already resolved.';
         }
 
-        if ($alert->converted_to_alarm_at !== null) {
-            return 'Alert was already converted to an alarm.';
+        if ($alert->isConvertedToIncident()) {
+            return 'Alert was already converted to an incident.';
         }
 
         if ($alert->acknowledged_at === null) {

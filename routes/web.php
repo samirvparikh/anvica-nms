@@ -4,7 +4,6 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceScriptController;
-use App\Http\Controllers\AlarmController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\ApiRequestLogController;
@@ -34,11 +33,6 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard', [DashboardController::class, 'index']);
-
-
-
-    Route::get('/alarms', [AlarmController::class, 'index'])->name('alarms.index');
-    Route::post('/alarms/{alarm}/ack', [AlarmController::class, 'acknowledge'])->name('alarms.ack');
 
     Route::get('/alerts', [AlertController::class, 'userIndex'])->name('alerts.index');
     Route::get('/alerts/{alert}', [AlertController::class, 'show'])->whereNumber('alert')->name('alerts.show');
@@ -112,10 +106,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/vendors/{vendor}/script', [VendorScriptController::class, 'edit'])->name('vendors.script.edit');
         Route::put('/vendors/{vendor}/script', [VendorScriptController::class, 'update'])->name('vendors.script.update');
 
-        Route::post('/alarms', [AlarmController::class, 'store'])->name('alarms.store');
-        Route::put('/alarms/{alarm}', [AlarmController::class, 'update'])->name('alarms.update');
-        Route::delete('/alarms/{alarm}', [AlarmController::class, 'destroy'])->name('alarms.destroy');
-
         Route::get('/alerts/manage', [AlertController::class, 'index'])->name('alerts.manage');
         Route::post('/alerts/manage', [AlertController::class, 'store'])->name('alerts.store');
         Route::put('/alerts/{alert}', [AlertController::class, 'update'])->name('alerts.update');
@@ -140,6 +130,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/incidents', [TicketController::class, 'incidentsIndex'])->name('incidents.index');
     Route::get('/incidents/create', [TicketController::class, 'incidentsCreate'])->name('incidents.create');
     Route::post('/incidents', [TicketController::class, 'incidentsStore'])->name('incidents.store');
+    Route::post('/incidents/{ticket}/convert-to-ticket', [TicketController::class, 'convertIncidentToTicket'])->name('incidents.convert-to-ticket');
     Route::get('/problems', [TicketController::class, 'problemsIndex'])->name('problems.index');
     Route::get('/changes', [TicketController::class, 'changesIndex'])->name('changes.index');
     Route::get('/changes/create', [TicketController::class, 'changesCreate'])->name('changes.create');

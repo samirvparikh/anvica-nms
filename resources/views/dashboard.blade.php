@@ -59,7 +59,7 @@
         </div>
     </div>
 
-    <!-- Alarms -->
+    <!-- Active Alerts -->
     <div class="summary-card">
         <div class="card-icon alarms">
             <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

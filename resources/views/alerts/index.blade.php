@@ -30,8 +30,8 @@
                 <td><span class="status-badge {{ $alert->severity }}">{{ ucfirst($alert->severity) }}</span></td>
                 <td>{{ $alert->message }}</td>
                 <td>
-                    @if($alert->converted_to_alarm_at !== null)
-                        <span class="status-badge down">Alarm</span>
+                    @if($alert->isConvertedToIncident())
+                        <span class="status-badge down">Incident</span>
                     @else
                         <span class="status-badge {{ $alert->status === 'open' ? 'warning' : 'up' }}">{{ ucfirst($alert->status) }}</span>
                     @endif

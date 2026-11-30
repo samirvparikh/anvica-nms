@@ -2,8 +2,8 @@
 
 namespace App\Providers;
 
-use App\Models\Alarm;
 use App\Models\Alert;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Repositories\AlertRepository;
 use App\Services\MailConfigService;
@@ -43,7 +43,8 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $user = Auth::user();
             $openAlerts = $user ? app(AlertRepository::class)->openCount($user) : 0;
-            $openAlarms = Alarm::where('status', 'Open')->count();
+            $openIncidents = 0;
+            $headerIncidentNotifications = collect();
 
             $headerAlertNotifications = $user ? app(AlertRepository::class)->scopedQuery($user)
                 ->where('status', Alert::STATUS_OPEN)
@@ -62,27 +63,36 @@ class AppServiceProvider extends ServiceProvider
                     ];
                 }) : collect();
 
-            $headerAlarmNotifications = Alarm::where('status', 'Open')
-                ->latest()
-                ->take(5)
-                ->get()
-                ->map(function ($item) {
-                    return [
-                        'id' => $item->id,
-                        'device_name' => $item->device_name,
-                        'message' => $item->message,
-                        'severity' => strtolower($item->severity),
-                        'created_at' => $item->created_at,
-                        'url' => route('alarms.index'),
-                    ];
-                });
+            if (Schema::hasTable('tickets')) {
+                $openIncidents = Ticket::query()
+                    ->where('type', 'incident')
+                    ->whereNotIn('status', ['resolved', 'closed'])
+                    ->count();
+
+                $headerIncidentNotifications = Ticket::query()
+                    ->with('device')
+                    ->where('type', 'incident')
+                    ->whereNotIn('status', ['resolved', 'closed'])
+                    ->latest()
+                    ->take(5)
+                    ->get()
+                    ->map(function ($item) {
+                        return [
+                            'id' => $item->id,
+                            'device_name' => $item->device?->name ?? 'Unknown',
+                            'message' => $item->title,
+                            'severity' => strtolower($item->priority === 'critical' ? 'critical' : 'warning'),
+                            'created_at' => $item->created_at,
+                            'url' => route('incidents.index'),
+                        ];
+                    });
+            }
 
             $view->with([
                 'activeAlertsCount' => $openAlerts,
                 'headerAlertNotifications' => $headerAlertNotifications,
-                'activeAlarmsCount' => $openAlarms,
-                'headerAlarmNotifications' => $headerAlarmNotifications,
-                // Backward-compatible aliases used by older blade snippets.
+                'activeIncidentsCount' => $openIncidents,
+                'headerIncidentNotifications' => $headerIncidentNotifications,
                 'headerNotifications' => $headerAlertNotifications,
             ]);
 

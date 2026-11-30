@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Alert;
-use App\Models\Alarm;
 use App\Repositories\AlertRepository;
 use App\Models\Device;
 use App\Models\DeviceMetric;
@@ -37,38 +36,15 @@ class DashboardController extends Controller
 
         $alertQuery = $this->userScope->alertsQuery($user, $customerId);
         $openAlerts = (clone $alertQuery)->where('status', Alert::STATUS_OPEN)->count();
-        
-        $deviceNames = (clone $deviceQuery)->pluck('asset_name')->all();
-        $openAlarmsQuery = Alarm::where('status', 'Open');
-        $criticalAlarmsQuery = Alarm::where('status', 'Open')->where('severity', 'Critical');
-        $warningAlarmsQuery = Alarm::where('status', 'Open')->where('severity', 'Warning');
-
-        if (!$user->isAdmin() || $customerId) {
-            $openAlarmsQuery->whereIn('device_name', $deviceNames);
-            $criticalAlarmsQuery->whereIn('device_name', $deviceNames);
-            $warningAlarmsQuery->whereIn('device_name', $deviceNames);
-        }
-
-        $openAlarms = $openAlarmsQuery->count();
-        $totalAlarms = $openAlerts + $openAlarms;
-        $criticalAlarms = (clone $alertQuery)->where('status', Alert::STATUS_OPEN)->where('severity', Alert::SEVERITY_CRITICAL)->count()
-            + $criticalAlarmsQuery->count();
-        $warningAlarms = (clone $alertQuery)->where('status', Alert::STATUS_OPEN)->whereIn('severity', [Alert::SEVERITY_WARNING, Alert::SEVERITY_INFO])->count()
-            + $warningAlarmsQuery->count();
+        $totalAlarms = $openAlerts;
+        $criticalAlarms = (clone $alertQuery)->where('status', Alert::STATUS_OPEN)->where('severity', Alert::SEVERITY_CRITICAL)->count();
+        $warningAlarms = (clone $alertQuery)->where('status', Alert::STATUS_OPEN)->whereIn('severity', [Alert::SEVERITY_WARNING, Alert::SEVERITY_INFO])->count();
 
         $recentAlerts = (clone $alertQuery)
             ->with('device')
             ->latest()
             ->take(4)
             ->get();
-
-        if ($recentAlerts->isEmpty()) {
-            $recentAlarmsQuery = Alarm::orderByDesc('created_at');
-            if (!$user->isAdmin() || $customerId) {
-                $recentAlarmsQuery->whereIn('device_name', $deviceNames);
-            }
-            $recentAlerts = $recentAlarmsQuery->take(4)->get();
-        }
 
         $cpuTrend = DeviceMetric::select('metric_value', 'recorded_at')
             ->whereIn('device_id', $deviceIds)

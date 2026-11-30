@@ -4,7 +4,7 @@
 <div class="page-header">
     <div class="page-title">
         <h1>All Service Desk Tickets</h1>
-        <p>Unified list of incidents, problems, and change requests raised in the system.</p>
+        <p>Tickets converted from incidents and other service-desk tickets.</p>
     </div>
     <div class="page-actions" style="display: flex; gap: 0.75rem;">
         <a href="{{ route('incidents.create') }}" class="btn-add">

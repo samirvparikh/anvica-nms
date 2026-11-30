@@ -84,10 +84,11 @@
                         Created At {!! $sort === 'created_at' ? ($dir === 'asc' ? '▲' : '▼') : '' !!}
                     </a>
                 </th>
+                <th style="padding: 1rem 0.5rem; text-align: right;">Actions</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($incidents as $inc)
+            @forelse($incidents as $inc)
             <tr style="border-bottom: 1px solid var(--border-color);">
                 <td style="padding: 1rem 0.5rem; font-weight: 700; color: var(--primary);">{{ $inc->ticket_number }}</td>
                 <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ $inc->title }}</td>
@@ -107,9 +108,86 @@
                 <td style="padding: 1rem 0.5rem;">{{ $inc->device->name ?? 'None' }}</td>
                 <td style="padding: 1rem 0.5rem; color: var(--text-muted);">{{ $inc->assignedTo->name ?? 'Unassigned' }}</td>
                 <td style="padding: 1rem 0.5rem; color: var(--text-muted);">{{ $inc->created_at->format('d M Y H:i') }}</td>
+                <td style="padding: 1rem 0.5rem; text-align: right; white-space: nowrap;">
+                    @if(($inc->type ?? 'incident') === 'incident' && empty($inc->converted_to_ticket_at))
+                    <button
+                        type="button"
+                        class="btn-action ack-btn open-incident-ticket-modal"
+                        data-convert-url="{{ route('incidents.convert-to-ticket', $inc) }}"
+                        data-incident-number="{{ $inc->ticket_number }}"
+                        data-incident-title="{{ $inc->title }}"
+                    >Convert to Ticket</button>
+                    @endif
+                </td>
             </tr>
-            @endforeach
+            @empty
+            <tr>
+                <td colspan="9" style="padding: 2rem; text-align: center; color: var(--text-muted);">No incidents found.</td>
+            </tr>
+            @endforelse
         </tbody>
     </table>
 </div>
+
+<div class="modal-overlay" id="incidentTicketModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>Convert Incident to Ticket</h3>
+            <button type="button" class="modal-close" id="closeIncidentTicketModal">&times;</button>
+        </div>
+        <form method="POST" id="incidentTicketForm">
+            @csrf
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Incident</label>
+                    <input type="text" id="incidentTicketNumber" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Summary</label>
+                    <textarea id="incidentTicketTitle" class="form-control" rows="2" readonly></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="incidentTicketRemarks">Remarks</label>
+                    <textarea name="remarks" id="incidentTicketRemarks" class="form-control" rows="3" maxlength="2000" placeholder="Add remarks / notes..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="cancelIncidentTicketModal">Cancel</button>
+                <button type="submit" class="btn-primary" style="width:auto;padding:0.5rem 1.5rem;">Convert to Ticket</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('incidentTicketModal');
+    const form = document.getElementById('incidentTicketForm');
+    if (!modal || !form) {
+        return;
+    }
+
+    function closeModal() {
+        modal.classList.remove('open');
+    }
+
+    document.querySelectorAll('.open-incident-ticket-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            form.action = btn.getAttribute('data-convert-url') || '';
+            document.getElementById('incidentTicketNumber').value = btn.getAttribute('data-incident-number') || '';
+            document.getElementById('incidentTicketTitle').value = btn.getAttribute('data-incident-title') || '';
+            document.getElementById('incidentTicketRemarks').value = '';
+            modal.classList.add('open');
+        });
+    });
+
+    document.getElementById('closeIncidentTicketModal').addEventListener('click', closeModal);
+    document.getElementById('cancelIncidentTicketModal').addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+});
+</script>
 @endsection

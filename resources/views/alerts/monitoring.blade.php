@@ -62,7 +62,7 @@
                 $deviceName = $alert->device?->name ?? 'Unknown';
                 $isOpen = $alert->status === \App\Models\Alert::STATUS_OPEN;
                 $isAcknowledged = $alert->acknowledged_at !== null;
-                $isConverted = $alert->converted_to_alarm_at !== null;
+                $isConverted = $alert->isConvertedToIncident();
             @endphp
             <tr class="alert-row"
                 data-device="{{ strtolower($deviceName) }}"
@@ -102,7 +102,7 @@
                                 data-default-action="resolved"
                             >Update</button>
                         @elseif($isConverted)
-                            <span class="status-badge down">Alarm</span>
+                            <span class="status-badge down">Incident</span>
                         @else
                             <span class="status-badge up">Closed</span>
                         @endif
@@ -141,7 +141,6 @@
                     <label for="alertActionStatus">Status <span style="color:#dc2626;">*</span></label>
                     <select name="action" id="alertActionStatus" class="form-control" required>
                         <option value="acknowledged">Acknowledged</option>
-                        <option value="convert_to_alarm">Convert to Alarm</option>
                         <option value="resolved">Resolve</option>
                     </select>
                 </div>
