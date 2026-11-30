@@ -60,6 +60,11 @@ class Asset extends Model
         'address',
         'gps_coordinates',
         'zone_id',
+        'cluster_id',
+        'monitoring_mode',
+        'last_polled_at',
+        'topology_x',
+        'topology_y',
         'vendor',
         'supplier_reseller',
         'purchase_order_no',
@@ -102,6 +107,10 @@ class Asset extends Model
         'notes',
     ];
 
+    protected $hidden = [
+        'api_token',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -123,6 +132,9 @@ class Asset extends Model
             'cost' => 'decimal:2',
             'snmp_port' => 'integer',
             'last_seen' => 'datetime',
+            'last_polled_at' => 'datetime',
+            'topology_x' => 'float',
+            'topology_y' => 'float',
             'cpu_utilization_threshold' => 'integer',
             'memory_utilization_threshold' => 'integer',
             'packet_loss_threshold' => 'integer',

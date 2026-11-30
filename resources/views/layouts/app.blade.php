@@ -4,14 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="export-table-url" content="{{ route('export.table') }}">
     <title>Anvica NMS - Network Monitoring System</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/nms-features.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('js/data-table-sort.js') }}" defer></script>
     <script src="{{ asset('js/data-table-filter.js') }}" defer></script>
+    <script src="{{ asset('js/data-table-export.js') }}" defer></script>
+    <script src="{{ asset('js/nms-drilldown.js') }}"></script>
 </head>
 <body>
     @php
@@ -24,7 +28,7 @@
         $isProfileActive = request()->is('profile*');
         $isAdmin = $authUser->isAdmin();
         $isSuperAdmin = $authUser->isSuperAdmin();
-        $navSectionMonitoring = request()->is('/') || request()->is('dashboard*') || request()->is('maps*') || request()->is('monitoring*') || request()->is('reports*') || (request()->is('alerts*') && ! request()->is('alerts/manage'));
+        $navSectionMonitoring = request()->is('/') || request()->is('dashboard*') || request()->is('maps*') || request()->is('zones*') || request()->is('monitoring*') || request()->is('reports*') || (request()->is('alerts*') && ! request()->is('alerts/manage'));
         $navSectionServiceDesk = request()->is('tickets*') || request()->is('incidents*') || request()->is('problems*') || request()->is('changes*') || request()->is('knowledge-base*');
         $navSectionMaintenance = request()->is('maintenance/preventive*') || request()->is('maintenance/calendar*') || request()->is('maintenance/windows*');
         $navSectionInventory = request()->is('inventory*');
@@ -98,7 +102,14 @@
                                 <line x1="9" y1="3" x2="9" y2="18"/>
                                 <line x1="15" y1="6" x2="15" y2="21"/>
                             </svg>
-                            <span class="nav-link-text">Maps</span>
+                            <span class="nav-link-text">Topology &amp; Maps</span>
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{{ route('zones.index') }}" class="nav-link {{ request()->is('zones*') ? 'active' : '' }}" title="Zone / Cluster">
+                            <i class="fa-solid fa-layer-group" style="margin-right: 0.5rem; font-size: 1.05rem; width: 1.25rem; text-align: center;"></i>
+                            <span class="nav-link-text">Zone / Cluster</span>
                         </a>
                     </li>
 
@@ -271,6 +282,20 @@
                             <span class="nav-link-text">Maintenance</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="{{ route('sla.outside-window') }}" class="nav-link {{ request()->is('sla/outside-window*') ? 'active' : '' }}" title="Outside-Window Outages">
+                            <i class="fa-solid fa-moon" style="margin-right: 0.5rem; font-size: 1.1rem; width: 1.25rem; text-align: center;"></i>
+                            <span class="nav-link-text">Outside-Window Outages</span>
+                        </a>
+                    </li>
+                    @if($isAdmin)
+                    <li>
+                        <a href="{{ route('sla.settings') }}" class="nav-link {{ request()->is('sla/settings*') ? 'active' : '' }}" title="SLA Business Hours">
+                            <i class="fa-solid fa-clock" style="margin-right: 0.5rem; font-size: 1.1rem; width: 1.25rem; text-align: center;"></i>
+                            <span class="nav-link-text">SLA Business Hours</span>
+                        </a>
+                    </li>
+                    @endif
                 </ul>
                     </div>
                 </div>
@@ -440,6 +465,39 @@
                                 window.location.href = url.pathname + url.search;
                             }
                         </script>
+                    @endif
+
+                    @php
+                        $zoneScope = app(\App\Services\ZoneScopeService::class);
+                        $zoneScopeCurrent = $zoneScope->current();
+                        $zoneScopeZones = $zoneScope->zoneOptions();
+                        $zoneScopeClusters = $zoneScope->clusterOptions();
+                    @endphp
+                    @if(count($zoneScopeZones) || count($zoneScopeClusters) || $zoneScope->isActive())
+                        <form method="POST" action="{{ route('scope.zone') }}" class="header-zone-scope {{ $zoneScope->isActive() ? 'is-active' : '' }}" data-zone-scope-label="{{ $zoneScope->label() }}" title="Filter every page by Zone / Cluster">
+                            @csrf
+                            <div class="header-zone-field">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                                <select name="zone_id" class="header-zone-select {{ $zoneScopeCurrent['zone_id'] ? 'is-set' : '' }}" onchange="this.form.submit()" aria-label="Zone filter">
+                                    <option value="">All Zones</option>
+                                    @foreach($zoneScopeZones as $zoneId => $zoneName)
+                                        <option value="{{ $zoneId }}" {{ $zoneScopeCurrent['zone_id'] == $zoneId ? 'selected' : '' }}>{{ $zoneName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="header-zone-field">
+                                <i class="fa-solid fa-layer-group"></i>
+                                <select name="cluster_id" class="header-zone-select {{ $zoneScopeCurrent['cluster_id'] ? 'is-set' : '' }}" onchange="this.form.submit()" aria-label="Cluster filter">
+                                    <option value="">All Clusters</option>
+                                    @foreach($zoneScopeClusters as $clusterId => $clusterName)
+                                        <option value="{{ $clusterId }}" {{ $zoneScopeCurrent['cluster_id'] == $clusterId ? 'selected' : '' }}>{{ $clusterName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @if($zoneScope->isActive())
+                                <button type="submit" name="clear" value="1" class="header-zone-clear" title="Clear zone / cluster filter"><i class="fa-solid fa-xmark"></i></button>
+                            @endif
+                        </form>
                     @endif
                 </div>
 

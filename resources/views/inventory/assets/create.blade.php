@@ -206,7 +206,7 @@
                 <x-master-select name="rack_id" type="rack" label="Rack" />
                 <x-master-select name="rack_unit_id" type="rack_unit" label="Rack Unit (U)" />
             </div>
-            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
                 <div class="form-group">
                     <label for="address" style="font-weight: 600;">Address</label>
                     <input type="text" name="address" id="address" class="form-control" placeholder="Address..." value="{{ old('address') }}">
@@ -216,6 +216,7 @@
                     <input type="text" name="gps_coordinates" id="gps_coordinates" class="form-control" placeholder="23.0225, 72.5714" value="{{ old('gps_coordinates') }}">
                 </div>
                 <x-master-select name="zone_id" type="zone" label="Zone" />
+                <x-master-select name="cluster_id" type="cluster" label="Cluster" />
             </div>
         </div>
 
@@ -381,6 +382,15 @@
                         <option value="5 Minutes" {{ old('polling_interval') == '5 Minutes' ? 'selected' : '' }}>5 Minutes</option>
                         <option value="15 Minutes" {{ old('polling_interval') == '15 Minutes' ? 'selected' : '' }}>15 Minutes</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="monitoring_mode" style="font-weight: 600;">API Mode</label>
+                    <select name="monitoring_mode" id="monitoring_mode" class="form-control">
+                        @foreach(\App\Models\Device::MONITORING_MODES as $modeValue => $modeLabel)
+                            <option value="{{ $modeValue }}" {{ old('monitoring_mode', 'hybrid') === $modeValue ? 'selected' : '' }}>{{ $modeLabel }}</option>
+                        @endforeach
+                    </select>
+                    <span class="form-hint" style="font-size: 0.75rem; color: var(--text-muted);">Push: device calls /api/device/*. Pull: NMS polls on the interval. Hybrid: both.</span>
                 </div>
                 <div class="form-group">
                     <label for="alert_profile" style="font-weight: 600;">Alert Profile</label>

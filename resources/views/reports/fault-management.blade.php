@@ -88,6 +88,7 @@
 <script>
 window.NmsFaultReportConfig = {
     dataUrl: @json(route('reports.fault-management.data')),
+    drilldownUrl: @json(route('reports.drilldown')),
     userId: @json($customerId),
     from: @json($from->format('Y-m-d')),
     to: @json($to->format('Y-m-d')),

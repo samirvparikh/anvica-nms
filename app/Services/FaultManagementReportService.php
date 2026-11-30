@@ -70,6 +70,23 @@ class FaultManagementReportService
   /**
    * @return Collection<int, array<string, mixed>>
    */
+  /**
+   * Fault rows (same rules as the charts) for drill-down, optionally filtered by severity.
+   *
+   * @return Collection<int, array<string, mixed>>
+   */
+  public function faultRowsForDrilldown(User $user, ?int $customerId, Carbon $from, Carbon $to, ?string $severity = null): Collection
+  {
+    return $this->collectFaultEventsInRange($user, $customerId, $from, $to)
+      ->filter(fn (array $fault) => $severity === null || strcasecmp((string) ($fault['severity'] ?? ''), $severity) === 0)
+      ->sortByDesc(fn (array $fault) => $fault['recorded_at'])
+      ->map(fn (array $fault) => array_merge($this->mapFaultRow($fault), [
+        'metric' => $fault['metric_slug'] ?? ($fault['interface_name'] ?? '—'),
+        'value' => $fault['metric_value'] ?? '—',
+      ]))
+      ->values();
+  }
+
   protected function collectFaultEventsInRange(User $user, ?int $customerId, Carbon $from, Carbon $to): Collection
   {
     $metricLogs = $this->userScope

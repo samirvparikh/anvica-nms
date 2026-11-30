@@ -47,6 +47,7 @@ class ApplicationMaster extends Model
             'rack' => 'Rack',
             'rack_unit' => 'Rack Unit',
             'zone' => 'Network Zone',
+            'cluster' => 'Cluster',
             'sla_policy' => 'SLA Policy',
             'service_name' => 'Service Name',
             'business_unit' => 'Business Unit',

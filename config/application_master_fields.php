@@ -21,6 +21,7 @@ return [
         'rack_id' => 'rack',
         'rack_unit_id' => 'rack_unit',
         'zone_id' => 'zone',
+        'cluster_id' => 'cluster',
         'warranty_status_id' => 'warranty_status',
         'amc_status_id' => 'amc_status',
         'sla_policy_id' => 'sla_policy',

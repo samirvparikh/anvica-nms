@@ -26,5 +26,8 @@ Schedule::call(function () {
         ->whereHas('service', function ($query) {
             $query->whereNotIn('slug', ['router', 'switch', 'firewall']);
         })
+        ->where(fn ($q) => $q->whereNull('monitoring_mode')->orWhere('monitoring_mode', '!=', Device::MODE_PUSH))
+        ->get()
+        ->filter(fn (Device $device) => $device->isPollDue())
         ->each(fn (Device $device) => PollDeviceJob::dispatch($device));
 })->everyMinute();

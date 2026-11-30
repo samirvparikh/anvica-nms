@@ -61,14 +61,31 @@ document.addEventListener('DOMContentLoaded', function () {
             D.downtimeSummary
         );
 
-        U.donutChart(
+        const severityChart = U.donutChart(
             document.getElementById('severityChart'),
             D.severitySummary.labels,
             D.severitySummary.values,
             D.severitySummary.colors
         );
 
-        U.lineChart(document.getElementById('alarmsTrendChart'), D.alarmsOverTime.labels, D.alarmsOverTime.datasets);
+        const trendChart = U.lineChart(document.getElementById('alarmsTrendChart'), D.alarmsOverTime.labels, D.alarmsOverTime.datasets);
+
+        if (window.NmsDrilldown && config.drilldownUrl) {
+            const base = { report: 'fault', from: config.from, to: config.to, user_id: config.userId };
+
+            // Slice → all fault events of that severity in the selected period.
+            window.NmsDrilldown.bindChart(severityChart, function (ctx) {
+                return window.NmsDrilldown.url(config.drilldownUrl, Object.assign({}, base, { severity: ctx.label }));
+            });
+
+            // Point → that day's events for the clicked severity line.
+            window.NmsDrilldown.bindChart(trendChart, function (ctx) {
+                const d = new Date(config.from + 'T00:00:00');
+                d.setDate(d.getDate() + ctx.index);
+                const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                return window.NmsDrilldown.url(config.drilldownUrl, Object.assign({}, base, { severity: ctx.datasetLabel, day: day }));
+            });
+        }
         U.renderFeatureBanner(document.getElementById('nmsFeatureBanner'), D.featureBanner);
     }
 

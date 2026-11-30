@@ -8,6 +8,19 @@
     </div>
 </div>
 
+<div class="sla-info-row" style="margin-bottom: 1.5rem;">
+    <div>
+        <i class="fa-solid fa-clock"></i>
+        Availability SLA window: <strong>{{ $settings->windowLabel() }}</strong>
+        ({{ collect($settings->workingDays())->map(fn ($d) => \App\Models\SlaSetting::dayLabels()[$d])->join(', ') }}, {{ $settings->tz() }}) ·
+        target <strong>{{ $settings->availability_target }}%</strong> ·
+        outside-window default: <strong>{{ \App\Models\SlaSetting::treatmentLabels()[$settings->pending_treatment] ?? $settings->pending_treatment }}</strong>
+    </div>
+    @if(auth()->user()->isAdmin())
+        <a href="{{ route('sla.settings') }}" class="btn-add">Edit business hours</a>
+    @endif
+</div>
+
 <div class="card-table-container" style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow);">
     <table class="data-table" style="width: 100%; border-collapse: collapse;">
         <thead>

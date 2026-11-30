@@ -330,7 +330,7 @@ class PerformanceTrafficReportService
         return ($deltaBytes * 8) / ($seconds * 1_000_000);
     }
 
-    protected function metricCategory(string $slug): ?string
+    public function metricCategory(string $slug): ?string
     {
         $key = strtolower(str_replace([' ', '-'], '_', trim($slug)));
 

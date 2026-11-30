@@ -24,7 +24,13 @@ class DeviceStaleCheckService
         $staleAfterMinutes = $staleAfterMinutes ?? (int) config('monitoring.stale_after_minutes', 5);
         $cutoff = Carbon::now()->subMinutes(max(1, $staleAfterMinutes));
 
-        $staleDevices = $this->staleDevices($cutoff);
+        // A device is only stale once it has missed its own reporting interval too
+        // (e.g. a device pushing every 15 min is not "down" after 5 min of silence).
+        $staleDevices = $this->staleDevices($cutoff)->filter(function (Device $device) use ($staleAfterMinutes) {
+            $threshold = max($staleAfterMinutes * 60, $device->pollingIntervalSeconds());
+
+            return $device->last_seen && $device->last_seen->lt(Carbon::now()->subSeconds($threshold));
+        })->values();
         $markedDown = 0;
         $alertsRaised = 0;
 

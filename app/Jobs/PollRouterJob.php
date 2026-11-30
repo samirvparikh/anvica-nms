@@ -15,6 +15,7 @@ class PollRouterJob implements ShouldQueue
     {
         Device::with(['service', 'vendor'])
             ->whereHas('service', fn ($q) => $q->where('slug', 'router'))
-            ->each(fn (Device $device) => $monitoringService->poll($device));
+            ->where(fn ($q) => $q->whereNull('monitoring_mode')->orWhere('monitoring_mode', '!=', Device::MODE_PUSH))
+            ->each(fn (Device $device) => $monitoringService->pollIfDue($device));
     }
 }

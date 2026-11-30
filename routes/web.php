@@ -23,6 +23,8 @@ use App\Http\Controllers\SlaController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\ApplicationMasterController;
+use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ZoneController;
 
 // Authentication Routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -161,5 +163,35 @@ Route::middleware('auth')->group(function () {
     Route::get('/sla/reports', [SlaController::class, 'reports'])->name('sla.reports');
     Route::get('/sla/targets', [SlaController::class, 'targets'])->name('sla.targets');
     Route::get('/sla/maintenance', [SlaController::class, 'maintenance'])->name('sla.maintenance');
+    Route::get('/sla/outside-window', [SlaController::class, 'outsideWindow'])->name('sla.outside-window');
+    Route::get('/sla/drilldown', [SlaController::class, 'drilldown'])->name('sla.drilldown');
+
+    // Chart drill-downs (click a chart element → logs / report rows)
+    Route::get('/dashboard/drilldown', [DashboardController::class, 'drilldown'])->name('dashboard.drilldown');
+    Route::get('/reports/drilldown', [ReportController::class, 'drilldown'])->name('reports.drilldown');
+
+    // Live topology
+    Route::get('/maps/topology', [MapController::class, 'topology'])->name('maps.topology');
+
+    // Zone / Cluster
+    Route::get('/zones', [ZoneController::class, 'index'])->name('zones.index');
+    Route::post('/scope/zone', [ZoneController::class, 'setScope'])->name('scope.zone');
+
+    // Export (PDF / Excel) for any table list
+    Route::post('/export/table', [ExportController::class, 'table'])->name('export.table');
+    Route::get('/api-request-logs-export', [ApiRequestLogController::class, 'export'])->name('api-request-logs.export');
+    Route::get('/cron-logs-export', [CronLogController::class, 'export'])->name('cron-logs.export');
+
+    Route::middleware('admin')->group(function () {
+        Route::post('/sla/outside-window/decide', [SlaController::class, 'decide'])->name('sla.outside-window.decide');
+        Route::get('/sla/settings', [SlaController::class, 'settings'])->name('sla.settings');
+        Route::put('/sla/settings', [SlaController::class, 'updateSettings'])->name('sla.settings.update');
+
+        Route::post('/maps/topology/positions', [MapController::class, 'savePositions'])->name('maps.topology.positions');
+        Route::post('/maps/links', [MapController::class, 'storeLink'])->name('maps.links.store');
+        Route::delete('/maps/links/{link}', [MapController::class, 'destroyLink'])->name('maps.links.destroy');
+    });
+
+    Route::post('/inventory/assets/{asset}/api-token', [InventoryController::class, 'regenerateApiToken'])->name('inventory.assets.api-token');
 });
 

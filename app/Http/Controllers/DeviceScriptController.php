@@ -45,7 +45,9 @@ class DeviceScriptController extends Controller
         $template = $resolvedTemplate['template'];
         $preview = $this->scriptService->generateForDevice(
             $device,
-            $this->buildConfigFromInput($config)
+            $this->buildConfigFromInput($config),
+            null,
+            true,
         );
 
         return view('devices.script', [

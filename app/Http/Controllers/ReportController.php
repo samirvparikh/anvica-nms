@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\ByteFormatter;
 use App\Services\FaultManagementReportService;
 use App\Services\PerformanceTrafficReportService;
+use App\Services\TableExportService;
 use App\Services\UserScopeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -148,6 +149,100 @@ class ReportController extends Controller
         ]);
     }
 
+    /**
+     * JSON drill-down for clickable Performance / Fault report charts.
+     *
+     *  report=performance&metric=cpu|memory|latency|packet_loss|bandwidth&day=Y-m-d
+     *  report=fault&severity=Critical[&day=Y-m-d]
+     */
+    public function drilldown(
+        Request $request,
+        PerformanceTrafficReportService $performance,
+        FaultManagementReportService $faults,
+    ): JsonResponse {
+        $request->validate([
+            'report' => 'required|in:performance,fault',
+            'metric' => 'nullable|in:cpu,memory,latency,packet_loss,bandwidth',
+            'severity' => 'nullable|string|max:20',
+            'day' => 'nullable|date_format:Y-m-d',
+        ]);
+
+        $filters = $this->resolveReportFilters($request);
+        $from = $filters['from'];
+        $to = $filters['to'];
+
+        if ($request->filled('day')) {
+            $from = Carbon::createFromFormat('Y-m-d', $request->query('day'))->startOfDay();
+            $to = $from->copy()->endOfDay();
+        }
+
+        $period = $from->isSameDay($to) ? $from->format('d M Y') : $from->format('d M Y').' – '.$to->format('d M Y');
+
+        if ($request->query('report') === 'fault') {
+            $severity = $request->query('severity') ?: null;
+            $rows = $faults->faultRowsForDrilldown($request->user(), $filters['customerId'], $from, $to, $severity)->take(2000);
+
+            return response()->json([
+                'title' => 'Fault events'.($severity ? ' · '.$severity : ''),
+                'subtitle' => $rows->count().' event(s) · '.$period,
+                'columns' => ['Event', 'Device', 'IP', 'Type', 'Severity', 'Metric', 'Value', 'Recorded'],
+                'rows' => $rows->map(fn ($r) => [$r['id'], $r['device'], $r['ip'], $r['type'], $r['severity'], $r['metric'], $r['value'], $r['start']]),
+            ]);
+        }
+
+        $metric = $request->query('metric', 'cpu');
+        $labels = ['cpu' => 'CPU', 'memory' => 'Memory', 'latency' => 'Latency', 'packet_loss' => 'Packet Loss', 'bandwidth' => 'Bandwidth'];
+
+        if ($metric === 'bandwidth') {
+            $logs = $this->userScope->interfaceLogsQuery($request->user(), $filters['customerId'])
+                ->with('device')
+                ->whereBetween('recorded_at', [$from, $to])
+                ->orderByDesc('recorded_at')
+                ->limit(2000)
+                ->get();
+
+            return response()->json([
+                'title' => 'Interface traffic logs',
+                'subtitle' => $logs->count().' sample(s) · '.$period,
+                'columns' => ['Device', 'Interface', 'Status', 'RX', 'TX', 'RX Packets', 'TX Packets', 'Recorded'],
+                'rows' => $logs->map(fn ($log) => [
+                    $log->device?->name ?? '—',
+                    $log->interface_name,
+                    $log->status ?? '—',
+                    ByteFormatter::formatBytes($log->rx),
+                    ByteFormatter::formatBytes($log->tx),
+                    $log->rx_packets,
+                    $log->tx_packets,
+                    $log->recorded_at?->format('d M Y H:i:s'),
+                ]),
+            ]);
+        }
+
+        $logs = $this->userScope->metricLogsQuery($request->user(), $filters['customerId'])
+            ->with('device')
+            ->whereBetween('recorded_at', [$from, $to])
+            ->orderByDesc('recorded_at')
+            ->limit(20000)
+            ->get()
+            ->filter(fn ($log) => $performance->metricCategory((string) $log->metric_slug) === $metric)
+            ->take(2000)
+            ->values();
+
+        return response()->json([
+            'title' => $labels[$metric].' metric logs',
+            'subtitle' => $logs->count().' sample(s) · '.$period,
+            'columns' => ['Device', 'IP', 'Metric', 'Value', 'Text', 'Recorded'],
+            'rows' => $logs->map(fn ($log) => [
+                $log->device?->name ?? '—',
+                $log->device?->ip_address ?? '—',
+                $log->metric_slug,
+                $log->metric_value,
+                $log->metric_text ?? '',
+                $log->recorded_at?->format('d M Y H:i:s'),
+            ]),
+        ]);
+    }
+
     public function deviceLogs(Request $request, Device $device): JsonResponse
     {
         $context = $this->resolveDeviceReportContext($request, $device);
@@ -203,31 +298,25 @@ class ReportController extends Controller
         ]);
     }
 
-    public function exportExcel(Request $request, Device $device): StreamedResponse
+    public function exportExcel(Request $request, Device $device, TableExportService $exporter): StreamedResponse
     {
         $context = $this->resolveDeviceReportContext($request, $device);
         $logs = $this->getDeviceReportLogs($request, $device, $context);
-        $filename = $this->reportFilename($device, 'csv');
 
-        return response()->streamDownload(function () use ($logs) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, ['ID', 'Recorded At', 'Metric', 'Value', 'Text']);
-
-            foreach ($logs as $log) {
-                fputcsv($handle, [
-                    $log->id,
-                    $log->recorded_at->format('Y-m-d H:i:s'),
-                    $log->metric_slug,
-                    $log->metric_value,
-                    $log->metric_text ?? '',
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+        $rows = collect($logs)->map(fn ($log) => [
+            $log->id,
+            $log->recorded_at->format('Y-m-d H:i:s'),
+            $log->metric_slug,
+            is_numeric($log->metric_value) ? (float) $log->metric_value : $log->metric_value,
+            $log->metric_text ?? '',
         ]);
+
+        return $exporter->xlsx(
+            'Device Report '.$device->name,
+            ['ID', 'Recorded At', 'Metric', 'Value', 'Text'],
+            $rows,
+            ['Device' => $device->name.' ('.$device->ip_address.')'],
+        );
     }
 
     public function exportPdf(Request $request, Device $device)

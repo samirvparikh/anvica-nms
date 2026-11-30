@@ -30,6 +30,41 @@ class CronLogController extends Controller
         ]);
     }
 
+    /**
+     * Full export for the selected day (all pages) as PDF / Excel.
+     */
+    public function export(Request $request, \App\Services\TableExportService $exporter)
+    {
+        abort_unless($request->user()?->isSuperAdmin(), 403);
+
+        $date = $this->resolveDate($request->query('date'));
+        $format = $request->query('format') === 'pdf' ? 'pdf' : 'xlsx';
+
+        $rows = CronLog::query()
+            ->whereDate('started_at', $date->toDateString())
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(fn (CronLog $log) => [
+                $log->id,
+                $log->command,
+                ucfirst((string) $log->status),
+                (string) $log->message,
+                $log->affected,
+                $log->exit_code ?? '—',
+                $log->started_at?->format('Y-m-d H:i:s') ?? '—',
+                $log->finished_at?->format('Y-m-d H:i:s') ?? '—',
+                $log->duration_ms !== null ? $log->duration_ms.' ms' : '—',
+            ]);
+
+        return $exporter->download(
+            $format,
+            'Cron Logs '.$date->toDateString(),
+            ['ID', 'Command', 'Status', 'Message', 'Affected', 'Exit Code', 'Started At', 'Finished At', 'Duration'],
+            $rows,
+            ['Date' => $date->toDateString()],
+        );
+    }
+
     private function resolveDate(?string $value): Carbon
     {
         if ($value) {

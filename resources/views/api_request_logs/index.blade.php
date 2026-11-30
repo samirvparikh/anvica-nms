@@ -20,7 +20,7 @@
     </div>
 
     <div class="table-scroll">
-    <table class="data-table" id="apiLogsTable">
+    <table class="data-table" id="apiLogsTable" data-export-url="{{ route('api-request-logs.export') }}" data-export-title="API Request Logs">
         <thead>
             <tr>
                 <th class="col-actions" style="text-align: center; width: 80px;">Actions</th>

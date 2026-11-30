@@ -9,8 +9,12 @@ use App\Http\Controllers\Api\DevicePushApiController;
 | Public API — callable from router / switch / firewall / server / CCTV / UPS
 |--------------------------------------------------------------------------
 | Base URL: http://your-nms-host/api/...
-| Auth: register device in NMS first; send ip_address + optional X-Api-Key
-|       (matches device snmp_community in Devices table)
+| Auth: register device in NMS first; send ip_address + X-Api-Key.
+|       - Device has a push API token (Inventory → Asset → Generate token):
+|         X-Api-Key (or api_key / Bearer) must equal that token, else 401.
+|       - No token yet (legacy): optional key, compared to the SNMP community.
+| API Mode (per device): push | pull | hybrid. Devices in PULL mode get 403
+|       here — NMS polls them on their polling interval instead.
 */
 
 // Health & test

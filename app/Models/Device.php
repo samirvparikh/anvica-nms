@@ -23,6 +23,21 @@ class Device extends Asset
 
     public const HEALTH_DOWN = 'Down';
 
+    /** Device sends data to NMS (/api/device/*); NMS never polls it. */
+    public const MODE_PUSH = 'push';
+
+    /** NMS polls the device on schedule; pushed data is rejected. */
+    public const MODE_PULL = 'pull';
+
+    /** Both: NMS polls and also accepts pushed data. */
+    public const MODE_HYBRID = 'hybrid';
+
+    public const MONITORING_MODES = [
+        self::MODE_PUSH => 'Push (device → NMS)',
+        self::MODE_PULL => 'Pull (NMS polls device)',
+        self::MODE_HYBRID => 'Hybrid (push + pull)',
+    ];
+
     use HasFactory;
 
     protected $table = 'assets';
@@ -130,13 +145,109 @@ class Device extends Asset
 
     protected $hidden = [
         'api_password',
+        'api_token',
     ];
 
     protected function casts(): array
     {
         return array_merge(parent::casts(), [
             'api_password' => 'encrypted',
+            'api_token' => 'encrypted',
         ]);
+    }
+
+    public function monitoringMode(): string
+    {
+        $mode = strtolower((string) ($this->attributes['monitoring_mode'] ?? ''));
+
+        return array_key_exists($mode, self::MONITORING_MODES) ? $mode : self::MODE_HYBRID;
+    }
+
+    public function acceptsPush(): bool
+    {
+        return $this->monitoringMode() !== self::MODE_PULL;
+    }
+
+    public function acceptsPull(): bool
+    {
+        return $this->monitoringMode() !== self::MODE_PUSH;
+    }
+
+    /**
+     * Polling / expected reporting interval in seconds, parsed from the
+     * free-text polling_interval column ("1 Minute", "5 Minutes", "30 Seconds"…).
+     */
+    public function pollingIntervalSeconds(): int
+    {
+        return self::parseIntervalSeconds($this->attributes['polling_interval'] ?? null);
+    }
+
+    public static function parseIntervalSeconds(?string $value): int
+    {
+        $value = strtolower(trim((string) $value));
+
+        if ($value === '' || ! preg_match('/(\d+)\s*(s|sec|second|m|min|minute|h|hr|hour)?/', $value, $m)) {
+            return 300;
+        }
+
+        $amount = max(1, (int) $m[1]);
+        $unit = $m[2] ?? 'm';
+
+        $seconds = match (true) {
+            str_starts_with($unit, 's') => $amount,
+            str_starts_with($unit, 'h') => $amount * 3600,
+            default => $amount * 60,
+        };
+
+        return max(30, $seconds);
+    }
+
+    public function isPollDue(?\Carbon\CarbonInterface $now = null): bool
+    {
+        if (! $this->acceptsPull()) {
+            return false;
+        }
+
+        if (! $this->last_polled_at) {
+            return true;
+        }
+
+        $now ??= now();
+
+        // 10s grace so a 60s interval still fires on an every-minute scheduler tick.
+        return $this->last_polled_at->copy()->addSeconds($this->pollingIntervalSeconds() - 10)->lte($now);
+    }
+
+    public function hasApiToken(): bool
+    {
+        return filled($this->attributes['api_token'] ?? null);
+    }
+
+    public function verifyApiToken(?string $token): bool
+    {
+        if (! $this->hasApiToken() || $token === null || $token === '') {
+            return false;
+        }
+
+        return hash_equals((string) $this->api_token, $token);
+    }
+
+    public function regenerateApiToken(): string
+    {
+        $token = 'nms_'.\Illuminate\Support\Str::random(40);
+        $this->forceFill(['api_token' => $token])->save();
+
+        return $token;
+    }
+
+    public function zoneLabel(): ?string
+    {
+        return $this->masterLabel('zone_id');
+    }
+
+    public function clusterLabel(): ?string
+    {
+        return $this->masterLabel('cluster_id');
     }
 
     public function getAssetIdAttribute(): ?string

@@ -23,7 +23,26 @@ class MonitoringService
     public function poll(Device $device): void
     {
         $driver = $this->driverFactory->make($device);
-        $this->storePollResult($device, $driver->poll($device));
+        $result = $driver->poll($device);
+
+        $device->forceFill(['last_polled_at' => Carbon::now()])->saveQuietly();
+
+        $this->storePollResult($device, $result);
+    }
+
+    /**
+     * Scheduler entry point: poll only devices whose API mode allows pulling
+     * (pull / hybrid) and whose own polling interval has elapsed.
+     */
+    public function pollIfDue(Device $device): bool
+    {
+        if (! $device->isPollDue()) {
+            return false;
+        }
+
+        $this->poll($device);
+
+        return true;
     }
 
     /**

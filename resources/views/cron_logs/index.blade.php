@@ -27,7 +27,7 @@
     </div>
 
     <div class="table-scroll">
-    <table class="data-table" id="cronLogsTable">
+    <table class="data-table" id="cronLogsTable" data-export-url="{{ route('cron-logs.export') }}" data-export-title="Cron Logs">
         <thead>
             <tr>
                 <th style="width: 60px;">Sr. No.</th>

@@ -1,363 +1,316 @@
 @extends('layouts.app')
 
+@php
+    use App\Services\Sla\SlaCalculatorService as Calc;
+    $availability = $summary['availability'];
+    $target = $summary['target'];
+    $meetsTarget = $availability !== null && $availability >= $target;
+    $drillBase = ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'user_id' => $customerId];
+@endphp
+
 @section('content')
 <div class="page-header">
     <div class="page-title">
         <h1>SLA Dashboard</h1>
-        <p>Real-time monitoring of service level agreements, compliance levels, and ticketing metrics.</p>
+        <p>Availability counted inside the SLA window <strong>{{ $settings->windowLabel() }}</strong>
+            ({{ collect($settings->workingDays())->map(fn ($d) => \App\Models\SlaSetting::dayLabels()[$d])->join(', ') }}) ·
+            {{ $from->format('d M Y') }} – {{ $to->format('d M Y') }}</p>
     </div>
     <div class="page-actions" style="display: flex; gap: 0.75rem;">
-        <a href="{{ route('sla.targets') }}" class="btn-add" style="background-color: var(--sidebar-active); color: white; border: 1px solid var(--border-color);">
-            <i class="fa-solid fa-bullseye" style="margin-right: 0.5rem;"></i> SLA Targets
+        @if($isAdmin)
+        <a href="{{ route('sla.settings') }}" class="btn-secondary sla-btn-outline">
+            <i class="fa-solid fa-clock"></i> Business Hours
         </a>
-        <a href="{{ route('sla.reports') }}" class="btn-add">
-            <i class="fa-solid fa-file-invoice" style="margin-right: 0.5rem;"></i> Generate SLA Report
+        @endif
+        <a href="{{ route('sla.reports', request()->query()) }}" class="btn-add">
+            <i class="fa-solid fa-file-invoice"></i> SLA Report
         </a>
     </div>
 </div>
 
-<!-- KPI Dashboard Grid -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
-    <!-- SLA Compliance Card -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); border-left: 5px solid var(--primary); display: flex; flex-direction: column; justify-content: space-between; min-height: 120px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; color: var(--text-muted);">
-            <span style="font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">SLA Compliance</span>
-            <i class="fa-solid fa-shield-halved" style="color: var(--primary); font-size: 1.25rem;"></i>
-        </div>
-        <div style="margin-top: 1rem;">
-            <h2 style="font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-dark); font-family: 'Outfit';">{{ $compliance }}%</h2>
-            <p style="color: var(--status-up); font-size: 0.75rem; font-weight: 600; margin-top: 0.25rem;">
-                <i class="fa-solid fa-arrow-trend-up"></i> Above target threshold (99.0%)
-            </p>
-        </div>
-    </div>
+@include('sla._filters')
 
-    <!-- Active Tickets Card -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); border-left: 5px solid #3b82f6; display: flex; flex-direction: column; justify-content: space-between; min-height: 120px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; color: var(--text-muted);">
-            <span style="font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">Open Tickets</span>
-            <i class="fa-solid fa-ticket" style="color: #3b82f6; font-size: 1.25rem;"></i>
-        </div>
-        <div style="margin-top: 1rem;">
-            <h2 style="font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-dark); font-family: 'Outfit';">{{ $openTicketsCount }}</h2>
-            <p style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500; margin-top: 0.25rem;">Active Service Desk tickets</p>
-        </div>
+@if($summary['pending'] > 0)
+<div class="sla-alert-banner">
+    <div class="sla-alert-icon"><i class="fa-solid fa-moon"></i></div>
+    <div style="flex: 1;">
+        <strong>{{ $summary['pending'] }} outage(s) occurred outside the {{ $settings->windowLabel() }} window</strong>
+        and are waiting for an admin decision. Until decided they are counted as
+        <em>{{ \App\Models\SlaSetting::treatmentLabels()[$settings->pending_treatment] ?? $settings->pending_treatment }}</em>.
     </div>
+    <a href="{{ route('sla.outside-window', array_merge(request()->query(), ['state' => 'pending'])) }}" class="btn-add">Review now</a>
+</div>
+@endif
 
-    <!-- Breach Risk Card -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); border-left: 5px solid var(--status-warning); display: flex; flex-direction: column; justify-content: space-between; min-height: 120px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; color: var(--text-muted);">
-            <span style="font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">At Risk of Breach</span>
-            <i class="fa-solid fa-triangle-exclamation" style="color: var(--status-warning); font-size: 1.25rem;"></i>
-        </div>
-        <div style="margin-top: 1rem;">
-            <h2 style="font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-dark); font-family: 'Outfit';">{{ $breachRiskCount }}</h2>
-            <p style="color: {{ $breachRiskCount > 0 ? 'var(--status-warning)' : 'var(--status-up)' }}; font-size: 0.75rem; font-weight: 600; margin-top: 0.25rem;">
-                @if($breachRiskCount > 0)
-                    <i class="fa-solid fa-clock-rotate-left"></i> Requires immediate attention
-                @else
-                    <i class="fa-solid fa-circle-check"></i> All clean. Deadlines are safe.
-                @endif
-            </p>
-        </div>
+<!-- KPI Grid -->
+<div class="sla-kpi-grid">
+    <div class="sla-kpi" style="border-left-color: var(--primary);">
+        <span class="sla-kpi-label">Availability (SLA window)</span>
+        <span class="sla-kpi-value">{{ $availability === null ? '—' : number_format($availability, 3).'%' }}</span>
+        <span class="sla-kpi-sub {{ $availability === null ? '' : ($meetsTarget ? 'ok' : 'bad') }}">
+            @if($availability === null) No business hours in period
+            @elseif($meetsTarget) <i class="fa-solid fa-circle-check"></i> Meets target {{ $target }}%
+            @else <i class="fa-solid fa-triangle-exclamation"></i> Below target {{ $target }}%
+            @endif
+        </span>
     </div>
-
-    <!-- MTTR Card -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); border-left: 5px solid #8b5cf6; display: flex; flex-direction: column; justify-content: space-between; min-height: 120px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; color: var(--text-muted);">
-            <span style="font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">Avg MTTR</span>
-            <i class="fa-solid fa-hourglass-half" style="color: #8b5cf6; font-size: 1.25rem;"></i>
-        </div>
-        <div style="margin-top: 1rem;">
-            <h2 style="font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-dark); font-family: 'Outfit';">{{ $mttrFormatted }}</h2>
-            <p style="color: var(--status-up); font-size: 0.75rem; font-weight: 600; margin-top: 0.25rem;">
-                <i class="fa-solid fa-arrow-trend-down"></i> Down 12% from last week
-            </p>
-        </div>
+    <div class="sla-kpi" style="border-left-color: #ef4444;">
+        <span class="sla-kpi-label">Counted Downtime</span>
+        <span class="sla-kpi-value">{{ Calc::formatDuration($summary['counted_seconds']) ?: '0m' }}</span>
+        <span class="sla-kpi-sub">{{ $summary['failures'] }} outage(s) · window {{ Calc::formatDuration($summary['window_seconds']) }}</span>
     </div>
-
-    <!-- MTBF Card -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); border-left: 5px solid #06b6d4; display: flex; flex-direction: column; justify-content: space-between; min-height: 120px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; color: var(--text-muted);">
-            <span style="font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">Avg MTBF</span>
-            <i class="fa-solid fa-chart-line" style="color: #06b6d4; font-size: 1.25rem;"></i>
-        </div>
-        <div style="margin-top: 1rem;">
-            <h2 style="font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-dark); font-family: 'Outfit';">{{ $mtbfFormatted }}</h2>
-            <p style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500; margin-top: 0.25rem;">Mean Time Between Failures</p>
-        </div>
+    <div class="sla-kpi" style="border-left-color: #8b5cf6;">
+        <span class="sla-kpi-label">MTTR</span>
+        <span class="sla-kpi-value">{{ Calc::formatDuration($summary['mttr_seconds']) }}</span>
+        <span class="sla-kpi-sub">Mean time to restore</span>
+    </div>
+    <div class="sla-kpi" style="border-left-color: #06b6d4;">
+        <span class="sla-kpi-label">MTBF</span>
+        <span class="sla-kpi-value">{{ Calc::formatDuration($summary['mtbf_seconds']) }}</span>
+        <span class="sla-kpi-sub">Mean time between failures (in window)</span>
+    </div>
+    <div class="sla-kpi" style="border-left-color: #3b82f6;">
+        <span class="sla-kpi-label">Ticket SLA Compliance</span>
+        <span class="sla-kpi-value">{{ $ticketCompliance === null ? '—' : $ticketCompliance.'%' }}</span>
+        <span class="sla-kpi-sub">{{ $openTicketsCount }} open ticket(s)</span>
+    </div>
+    <div class="sla-kpi" style="border-left-color: var(--status-warning);">
+        <span class="sla-kpi-label">Awaiting Decision</span>
+        <span class="sla-kpi-value">{{ $summary['pending'] }}</span>
+        <span class="sla-kpi-sub">Outside-window outages</span>
     </div>
 </div>
 
-<!-- Charts Section -->
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
-    <!-- Compliance Line Chart -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow);">
-        <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 1.5rem; color: var(--text-dark);">
-            SLA Compliance Trend (Last 12 Months)
-        </h3>
-        <div style="height: 300px; position: relative;">
+<!-- Charts -->
+<div class="sla-chart-grid">
+    <div class="sla-card">
+        <h3>Availability Trend (Last 12 Months)</h3>
+        <div class="sla-chart-box" style="height: 300px;">
             <canvas id="slaComplianceChart"></canvas>
         </div>
     </div>
-
-    <!-- SLA Health Status Pie/Donut Chart -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); display: flex; flex-direction: column;">
-        <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 1.5rem; color: var(--text-dark);">
-            Ticket Target Health
-        </h3>
-        <div style="height: 200px; position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 1.5rem;">
+    <div class="sla-card">
+        <h3>Ticket Target Health</h3>
+        <div class="sla-chart-box" style="height: 220px;">
             <canvas id="slaHealthChart"></canvas>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.85rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-circle" style="color: var(--primary); font-size: 0.65rem;"></i> Within Target</span>
-                <span style="font-weight: 700;">88.5%</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-circle" style="color: var(--status-warning); font-size: 0.65rem;"></i> Warning Risk</span>
-                <span style="font-weight: 700;">9.2%</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-circle" style="color: var(--status-down); font-size: 0.65rem;"></i> Breached</span>
-                <span style="font-weight: 700;">2.3%</span>
-            </div>
+        @php $ticketTotal = array_sum($ticketHealth); @endphp
+        <div class="sla-health-legend">
+            @foreach(['within' => ['Within Target', 'var(--primary)'], 'risk' => ['At Risk', 'var(--status-warning)'], 'breached' => ['Breached', 'var(--status-down)']] as $key => [$label, $color])
+                <div><span><i class="fa-solid fa-circle" style="color: {{ $color }};"></i> {{ $label }}</span>
+                    <strong>{{ $ticketHealth[$key] }} <small>({{ $ticketTotal ? round($ticketHealth[$key] / $ticketTotal * 100, 1) : 0 }}%)</small></strong></div>
+            @endforeach
         </div>
     </div>
 </div>
 
-<!-- SLA Prediction / Risks -->
-<div style="background: var(--bg-warning); border: 1px solid rgba(249, 115, 22, 0.2); border-radius: 12px; padding: 1.25rem; margin-bottom: 2rem; display: flex; align-items: flex-start; gap: 1rem;">
-    <div style="background: rgba(249, 115, 22, 0.1); width: 42px; height: 42px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--status-warning); font-size: 1.25rem;"></i>
+<div class="sla-chart-grid">
+    <div class="sla-card">
+        <h3>Zone-wise Availability</h3>
+        @if($zones->isEmpty())
+            <p class="sla-empty">No devices in scope.</p>
+        @else
+        <div class="sla-chart-box" style="height: {{ max(200, $zones->count() * 38) }}px;">
+            <canvas id="slaZoneChart"></canvas>
+        </div>
+        @endif
     </div>
-    <div>
-        <h4 style="font-weight: 700; color: #7c2d12; margin-bottom: 0.25rem; font-size: 0.95rem;">SLA Risk Prediction & Proactive Alert</h4>
-        <p style="color: #9a3412; font-size: 0.85rem; line-height: 1.5;">
-            Our anomaly algorithm predicts <strong>Core-Router-01</strong> might breach resolution deadline in the next <strong>35 minutes</strong> due to persistent alarms. The ticket has been escalated to NOC Manager Rajesh Sharma automatically.
-        </p>
-    </div>
-</div>
-
-<!-- Detailed Table Grids -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 1.5rem;">
-    <!-- Active SLA Policies / SLA Targets -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-            <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-dark);">Active SLA Policy Deadlines</h3>
-            <a href="{{ route('sla.targets') }}" style="color: var(--primary); text-decoration: none; font-size: 0.85rem; font-weight: 600;">View All</a>
-        </div>
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
-                <thead>
-                    <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-muted); font-weight: 600;">
-                        <th style="padding: 0.75rem 0.5rem;">SLA Policy Name</th>
-                        <th style="padding: 0.75rem 0.5rem;">Response Target</th>
-                        <th style="padding: 0.75rem 0.5rem;">Resolution Target</th>
-                        <th style="padding: 0.75rem 0.5rem;">Escalation Time</th>
-                        <th style="padding: 0.75rem 0.5rem;">Daily Max</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($policies as $policy)
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                        <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: var(--text-dark);">{{ $policy->name }}</td>
-                        <td style="padding: 0.75rem 0.5rem;">{{ $policy->response_time_minutes }} mins</td>
-                        <td style="padding: 0.75rem 0.5rem;">{{ $policy->resolution_time_minutes }} mins</td>
-                        <td style="padding: 0.75rem 0.5rem;">{{ $policy->escalation_time_minutes }} mins</td>
-                        <td style="padding: 0.75rem 0.5rem;">{{ $policy->max_tickets_per_day }} tickets</td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" style="padding: 1.5rem 0.5rem; text-align: center; color: var(--text-muted);">No SLA Policies configured.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Active SLA Breaches & Warnings -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); display: flex; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-            <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-dark);">Recent SLA Breach Log</h3>
-            <span class="status-badge down" style="font-size: 0.7rem; font-weight: 700; padding: 0.25rem 0.5rem;">Latest Breaches</span>
-        </div>
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
-                <thead>
-                    <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-muted); font-weight: 600;">
-                        <th style="padding: 0.75rem 0.5rem;">Ticket No</th>
-                        <th style="padding: 0.75rem 0.5rem;">Title</th>
-                        <th style="padding: 0.75rem 0.5rem;">Breach Type</th>
-                        <th style="padding: 0.75rem 0.5rem;">Breached At</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($breaches as $breach)
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                        <td style="padding: 0.75rem 0.5rem; font-weight: 700;"><a href="#" style="color: var(--primary); text-decoration: none;">{{ $breach->ticket->ticket_number ?? '—' }}</a></td>
-                        <td style="padding: 0.75rem 0.5rem;">{{ Str::limit($breach->ticket->title ?? '—', 30) }}</td>
-                        <td style="padding: 0.75rem 0.5rem;">
-                            <span class="status-badge down" style="font-size: 0.7rem;">{{ ucfirst($breach->type) }} SLA</span>
-                        </td>
-                        <td style="padding: 0.75rem 0.5rem; color: var(--text-muted);">{{ $breach->breached_at->format('d M Y H:i') }}</td>
-                    </tr>
-                    @empty
-                    <!-- Mock premium rows if database is freshly initialized -->
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                        <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: var(--primary);">INC-1024</td>
-                        <td style="padding: 0.75rem 0.5rem;">VPN Connectivity - Mumbai DC</td>
-                        <td style="padding: 0.75rem 0.5rem;"><span class="status-badge down" style="font-size: 0.7rem;">Response SLA</span></td>
-                        <td style="padding: 0.75rem 0.5rem; color: var(--text-muted);">24 Jun 2026 08:35</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                        <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: var(--primary);">INC-1011</td>
-                        <td style="padding: 0.75rem 0.5rem;">BGP Route Flapping - Chennai</td>
-                        <td style="padding: 0.75rem 0.5rem;"><span class="status-badge down" style="font-size: 0.7rem;">Resolution SLA</span></td>
-                        <td style="padding: 0.75rem 0.5rem; color: var(--text-muted);">23 Jun 2026 14:20</td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div class="sla-card">
+        <h3>Lowest Availability Devices</h3>
+        <table class="data-table" data-export-title="Lowest Availability Devices">
+            <thead><tr><th>Device</th><th>Zone</th><th>Outages</th><th>Availability</th></tr></thead>
+            <tbody>
+                @forelse($worstDevices as $row)
+                <tr class="sla-click-row" data-drill="{{ route('sla.drilldown', array_merge($drillBase, ['type' => 'device', 'value' => $row['device_id']])) }}">
+                    <td><strong>{{ $row['device'] }}</strong></td>
+                    <td>{{ $row['zone'] }}</td>
+                    <td>{{ $row['events'] }}</td>
+                    <td><span class="status-badge {{ $row['status'] === 'Compliant' ? 'up' : 'down' }}">{{ number_format($row['availability'], 3) }}%</span></td>
+                </tr>
+                @empty
+                <tr class="no-sort-row"><td colspan="4" class="sla-empty">No data.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 
-<!-- Customer SLA Rankings & Service Availability Grid -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem;">
-    <!-- Service Availability List -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow);">
-        <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1.25rem;">Service Availability Tracker</h3>
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Main Core Network</span>
-                    <span style="color: var(--status-up);">99.98%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 99.98%; height: 100%; background-color: var(--status-up); border-radius: 3px;"></div>
-                </div>
-            </div>
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Security Systems (Firewalls)</span>
-                    <span style="color: var(--status-up);">99.95%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 99.95%; height: 100%; background-color: var(--status-up); border-radius: 3px;"></div>
-                </div>
-            </div>
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Customer VPN Portals</span>
-                    <span style="color: var(--status-warning);">98.85%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 98.85%; height: 100%; background-color: var(--status-warning); border-radius: 3px;"></div>
-                </div>
-            </div>
+<div class="sla-chart-grid sla-chart-grid--even">
+    <!-- Outside window queue preview -->
+    <div class="sla-card">
+        <div class="sla-card-head">
+            <h3>Outside-Window Outages (pending)</h3>
+            <a href="{{ route('sla.outside-window', request()->query()) }}">View all</a>
         </div>
+        <table class="data-table" data-export-title="Outside-Window Outages (pending)">
+            <thead><tr><th>Device</th><th>Down</th><th>Up</th><th>Duration</th><th>In-window</th><th>Window</th></tr></thead>
+            <tbody>
+                @forelse($pendingEvents as $event)
+                <tr>
+                    <td><strong>{{ $event->device?->name ?? '#'.$event->device_id }}</strong></td>
+                    <td>{{ $event->down_at?->format('d M H:i') }}</td>
+                    <td>{{ $event->up_at?->format('d M H:i') ?? 'Ongoing' }}</td>
+                    <td>{{ Calc::formatDuration($event->effectiveDurationSeconds()) }}</td>
+                    <td>{{ Calc::formatDuration((int) $event->in_window_seconds) ?: '0m' }}</td>
+                    <td><span class="status-badge warning">{{ ucfirst($event->window_classification) }}</span></td>
+                </tr>
+                @empty
+                <tr class="no-sort-row"><td colspan="6" class="sla-empty"><i class="fa-solid fa-circle-check" style="color: var(--status-up);"></i> Nothing waiting for a decision.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 
-    <!-- Customer SLA Performance -->
-    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow);">
-        <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1.25rem;">Top Customers SLA Compliance</h3>
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Western Railway</span>
-                    <span>99.94%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 99.94%; height: 100%; background-color: var(--primary); border-radius: 3px;"></div>
-                </div>
-            </div>
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Northern Railway</span>
-                    <span>99.82%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 99.82%; height: 100%; background-color: var(--primary); border-radius: 3px;"></div>
-                </div>
-            </div>
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem;">
-                    <span>Central Office</span>
-                    <span>99.12%</span>
-                </div>
-                <div style="height: 6px; background-color: var(--border-color); border-radius: 3px; overflow: hidden;">
-                    <div style="width: 99.12%; height: 100%; background-color: var(--primary); border-radius: 3px;"></div>
-                </div>
-            </div>
+    <!-- Recent breaches -->
+    <div class="sla-card">
+        <div class="sla-card-head">
+            <h3>Recent Ticket SLA Breaches</h3>
         </div>
+        <table class="data-table" data-export-title="Recent Ticket SLA Breaches">
+            <thead><tr><th>Ticket No</th><th>Title</th><th>Breach Type</th><th>Breached At</th></tr></thead>
+            <tbody>
+                @forelse($breaches as $breach)
+                <tr>
+                    <td><strong>{{ $breach->ticket->ticket_number ?? '—' }}</strong></td>
+                    <td>{{ Str::limit($breach->ticket->title ?? '—', 34) }}</td>
+                    <td><span class="status-badge down">{{ ucfirst($breach->type) }} SLA</span></td>
+                    <td>{{ $breach->breached_at?->format('d M Y H:i') }}</td>
+                </tr>
+                @empty
+                <tr class="no-sort-row"><td colspan="4" class="sla-empty">No breaches in this period.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
+</div>
+
+<div class="sla-card" style="margin-top: 1.5rem;">
+    <div class="sla-card-head">
+        <h3>Active SLA Policy Deadlines</h3>
+        <a href="{{ route('sla.targets') }}">View all</a>
+    </div>
+    <table class="data-table" data-export-title="SLA Policies">
+        <thead><tr><th>SLA Policy Name</th><th>Response Target</th><th>Resolution Target</th><th>Escalation Time</th><th>Daily Max</th></tr></thead>
+        <tbody>
+            @forelse($policies as $policy)
+            <tr>
+                <td><strong>{{ $policy->name }}</strong></td>
+                <td>{{ $policy->response_time_minutes }} mins</td>
+                <td>{{ $policy->resolution_time_minutes }} mins</td>
+                <td>{{ $policy->escalation_time_minutes }} mins</td>
+                <td>{{ $policy->max_tickets_per_day }} tickets</td>
+            </tr>
+            @empty
+            <tr class="no-sort-row"><td colspan="5" class="sla-empty">No SLA policies configured.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // SLA Compliance Chart (Line)
-    const complianceCtx = document.getElementById('slaComplianceChart').getContext('2d');
-    new Chart(complianceCtx, {
-        type: 'line',
+    const drillUrl = @json(route('sla.drilldown'));
+    const base = @json($drillBase);
+    const trend = @json($trend);
+    const zones = @json($zones);
+    const target = @json($target);
+
+    // Availability trend — click a month to see its outages
+    const values = trend.map(t => t.availability);
+    const numeric = values.filter(v => v !== null);
+    const minY = numeric.length ? Math.max(0, Math.floor(Math.min(...numeric, target) - 0.5)) : 95;
+
+    const trendChart = new Chart(document.getElementById('slaComplianceChart'), {
+        type: 'bar',
         data: {
-            labels: {!! json_encode($chartMonths) !!},
-            datasets: [{
-                label: 'SLA Compliance Level (%)',
-                data: {!! json_encode($chartData) !!},
-                borderColor: '#74C62B',
-                backgroundColor: 'rgba(116, 198, 43, 0.1)',
-                borderWidth: 3,
-                fill: true,
-                tension: 0.4,
-                pointBackgroundColor: '#74C62B',
-                pointRadius: 4
-            }]
+            labels: trend.map(t => t.label),
+            datasets: [
+                {
+                    type: 'line',
+                    label: 'Target',
+                    data: trend.map(() => target),
+                    borderColor: '#ef4444',
+                    borderDash: [6, 4],
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    fill: false,
+                },
+                {
+                    label: 'Availability %',
+                    data: values,
+                    backgroundColor: values.map(v => v === null ? '#e2e8f0' : (v >= target ? 'rgba(116,198,43,0.75)' : 'rgba(239,68,68,0.75)')),
+                    borderRadius: 4,
+                },
+            ],
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { display: false }
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: (ctx) => ctx.datasetIndex === 1 ? trend[ctx.dataIndex].events + ' outage(s) — click for details' : '',
+                    },
+                },
             },
             scales: {
-                y: {
-                    min: 98,
-                    max: 100,
-                    ticks: {
-                        callback: function(value) { return value + '%'; }
-                    },
-                    grid: { color: '#f1f5f9' }
-                },
-                x: {
-                    grid: { display: false }
-                }
-            }
-        }
+                y: { min: minY, max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#f1f5f9' } },
+                x: { grid: { display: false } },
+            },
+        },
     });
+    NmsDrilldown.bindChart(trendChart, ctx => NmsDrilldown.url(drillUrl, Object.assign({}, base, { type: 'month', value: trend[ctx.index].key })));
 
-    // SLA Health Donut Chart
-    const healthCtx = document.getElementById('slaHealthChart').getContext('2d');
-    new Chart(healthCtx, {
+    // Ticket health — click a slice to list those tickets
+    const health = @json($ticketHealth);
+    const buckets = ['within', 'risk', 'breached'];
+    const healthChart = new Chart(document.getElementById('slaHealthChart'), {
         type: 'doughnut',
         data: {
-            labels: ['Within Target', 'Warning Risk', 'Breached'],
+            labels: ['Within Target', 'At Risk', 'Breached'],
             datasets: [{
-                data: [88.5, 9.2, 2.3],
+                data: buckets.map(b => health[b]),
                 backgroundColor: ['#74C62B', '#f97316', '#ef4444'],
-                hoverOffset: 4,
-                borderWidth: 0
-            }]
+                hoverOffset: 6,
+                borderWidth: 0,
+            }],
         },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '72%' },
+    });
+    NmsDrilldown.bindChart(healthChart, ctx => NmsDrilldown.url(drillUrl, Object.assign({}, base, { type: 'ticket_health', value: buckets[ctx.index] })));
+
+    // Zone availability — click a bar to see the zone's devices
+    const zoneCanvas = document.getElementById('slaZoneChart');
+    if (zoneCanvas) {
+        const zoneChart = new Chart(zoneCanvas, {
+            type: 'bar',
+            data: {
+                labels: zones.map(z => z.name + ' (' + z.devices + ')'),
+                datasets: [{
+                    label: 'Availability %',
+                    data: zones.map(z => z.availability),
+                    backgroundColor: zones.map(z => z.availability === null ? '#e2e8f0' : (z.availability >= target ? 'rgba(116,198,43,0.8)' : 'rgba(239,68,68,0.8)')),
+                    borderRadius: 4,
+                    barThickness: 20,
+                }],
             },
-            cutout: '75%'
-        }
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { min: Math.max(0, Math.floor(Math.min(target, ...zones.map(z => z.availability ?? 100)) - 1)), max: 100, ticks: { callback: v => v + '%' } },
+                    y: { grid: { display: false } },
+                },
+            },
+        });
+        NmsDrilldown.bindChart(zoneChart, ctx => NmsDrilldown.url(drillUrl, Object.assign({}, base, { type: 'zone', value: zones[ctx.index].name })));
+    }
+
+    document.querySelectorAll('.sla-click-row[data-drill]').forEach(function (row) {
+        row.addEventListener('click', function () { NmsDrilldown.open(row.dataset.drill); });
     });
 });
 </script>

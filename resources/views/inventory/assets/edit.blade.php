@@ -204,7 +204,7 @@
                 <x-master-select name="rack_id" type="rack" label="Rack" :selected="old('rack_id', $asset->rack_id)" />
                 <x-master-select name="rack_unit_id" type="rack_unit" label="Rack Unit (U)" :selected="old('rack_unit_id', $asset->rack_unit_id)" />
             </div>
-            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
                 <div class="form-group">
                     <label for="address" style="font-weight: 600;">Address</label>
                     <input type="text" name="address" id="address" class="form-control" placeholder="Address..." value="{{ old('address', $asset->address) }}">
@@ -214,6 +214,7 @@
                     <input type="text" name="gps_coordinates" id="gps_coordinates" class="form-control" placeholder="23.0225, 72.5714" value="{{ old('gps_coordinates', $asset->gps_coordinates) }}">
                 </div>
                 <x-master-select name="zone_id" type="zone" label="Zone" :selected="old('zone_id', $asset->zone_id)" />
+                <x-master-select name="cluster_id" type="cluster" label="Cluster" :selected="old('cluster_id', $asset->cluster_id)" />
             </div>
         </div>
 
@@ -381,6 +382,15 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="monitoring_mode" style="font-weight: 600;">API Mode</label>
+                    <select name="monitoring_mode" id="monitoring_mode" class="form-control">
+                        @foreach(\App\Models\Device::MONITORING_MODES as $modeValue => $modeLabel)
+                            <option value="{{ $modeValue }}" {{ old('monitoring_mode', $asset->monitoring_mode ?: 'hybrid') === $modeValue ? 'selected' : '' }}>{{ $modeLabel }}</option>
+                        @endforeach
+                    </select>
+                    <span class="form-hint" style="font-size: 0.75rem; color: var(--text-muted);">Push: device calls /api/device/*. Pull: NMS polls on the interval. Hybrid: both.</span>
+                </div>
+                <div class="form-group">
                     <label for="alert_profile" style="font-weight: 600;">Alert Profile</label>
                     <select name="alert_profile" id="alert_profile" class="form-control">
                         <option value="Default" {{ old('alert_profile', $asset->alert_profile) == 'Default' ? 'selected' : '' }}>Default</option>
@@ -523,6 +533,51 @@
 
     </div>
 </form>
+
+@php
+    $apiDevice = \App\Models\Device::find($asset->id);
+    $plainToken = session('api_token_plain');
+@endphp
+@if($apiDevice)
+<div style="background: white; border-radius: 12px; padding: 1.75rem; box-shadow: var(--card-shadow); margin-bottom: 3rem;">
+    <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-key" style="color: #0ea5e9;"></i> API Mode &amp; Push Token
+    </h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; align-items: start;">
+        <div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Current mode</div>
+            <div style="font-size: 1.1rem; font-weight: 700; margin-top: 0.25rem;">{{ \App\Models\Device::MONITORING_MODES[$apiDevice->monitoringMode()] }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+                Last push / data: {{ $apiDevice->last_seen?->format('d M Y H:i:s') ?? 'never' }}<br>
+                Last poll by NMS: {{ $apiDevice->last_polled_at?->format('d M Y H:i:s') ?? 'never' }}
+            </div>
+        </div>
+        <div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Push API token</div>
+            @if($plainToken)
+                <div style="margin-top: 0.35rem; display: flex; gap: 0.5rem; align-items: center;">
+                    <input type="text" readonly value="{{ $plainToken }}" id="apiTokenValue" class="form-control" style="font-family: monospace;">
+                    <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('apiTokenValue').value); this.textContent='Copied';">Copy</button>
+                </div>
+                <div style="font-size: 0.78rem; color: var(--status-warning); margin-top: 0.35rem;">Copy it now and configure the device to send it as <code>X-Api-Key</code> (or <code>api_key</code>).</div>
+            @elseif($apiDevice->hasApiToken())
+                <div style="margin-top: 0.35rem; font-family: monospace;">nms_••••••••••••{{ substr((string) $apiDevice->api_token, -4) }}</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">Pushes without this token are rejected (401).</div>
+            @else
+                <div style="margin-top: 0.35rem; color: var(--text-muted);">Not set — pushes are accepted with the legacy SNMP community key (or no key).</div>
+            @endif
+        </div>
+        <div style="display: flex; align-items: center; height: 100%;">
+            <form method="POST" action="{{ route('inventory.assets.api-token', $asset->id) }}" onsubmit="return confirm('{{ $apiDevice->hasApiToken() ? 'Regenerate the token? The device must be updated with the new token.' : 'Generate a push API token for this device?' }}');">
+                @csrf
+                <button type="submit" class="btn-add" style="height: 40px; padding: 0 1.25rem;">
+                    <i class="fa-solid fa-rotate"></i> {{ $apiDevice->hasApiToken() ? 'Regenerate token' : 'Generate token' }}
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {

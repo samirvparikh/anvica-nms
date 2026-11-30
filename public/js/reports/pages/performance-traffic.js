@@ -34,21 +34,37 @@ document.addEventListener('DOMContentLoaded', function () {
         const labels = D.trendLabels || [];
         const accent = U.ACCENT;
 
-        U.areaChart(document.getElementById('bandwidthChart'), labels, {
+        // Chart point index i == day (from + i); clicking opens that day's raw logs.
+        function dayFromIndex(index) {
+            const d = new Date(config.from + 'T00:00:00');
+            d.setDate(d.getDate() + index);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function drillable(chart, metric) {
+            if (!chart || !window.NmsDrilldown || !config.drilldownUrl) return;
+            window.NmsDrilldown.bindChart(chart, function (ctx) {
+                return window.NmsDrilldown.url(config.drilldownUrl, {
+                    report: 'performance', metric: metric, day: dayFromIndex(ctx.index), user_id: config.userId,
+                });
+            });
+        }
+
+        drillable(U.areaChart(document.getElementById('bandwidthChart'), labels, {
             label: 'Bandwidth %', data: D.bandwidthTrend, borderColor: accent, backgroundColor: 'rgba(107,165,57,0.15)',
-        });
-        U.areaChart(document.getElementById('latencyChart'), labels, {
+        }), 'bandwidth');
+        drillable(U.areaChart(document.getElementById('latencyChart'), labels, {
             label: 'Latency ms', data: D.latencyTrend, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.12)',
-        });
-        U.areaChart(document.getElementById('packetLossChart'), labels, {
+        }), 'latency');
+        drillable(U.areaChart(document.getElementById('packetLossChart'), labels, {
             label: 'Packet Loss %', data: D.packetLossTrend, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)',
-        });
-        U.areaChart(document.getElementById('cpuChart'), labels, {
+        }), 'packet_loss');
+        drillable(U.areaChart(document.getElementById('cpuChart'), labels, {
             label: 'CPU %', data: D.cpuTrend, borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.1)',
-        });
-        U.areaChart(document.getElementById('memoryChart'), labels, {
+        }), 'cpu');
+        drillable(U.areaChart(document.getElementById('memoryChart'), labels, {
             label: 'Memory %', data: D.memoryTrend, borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)',
-        });
+        }), 'memory');
 
         U.renderTable(
             document.getElementById('interfacesHead'),

@@ -78,6 +78,8 @@ class InventoryController extends Controller
                 'customer_id' => 'required|exists:users,id',
                 'attachment' => 'nullable|file|max:20480',
                 'backup_file' => 'nullable|file|max:20480',
+                'monitoring_mode' => 'nullable|in:push,pull,hybrid',
+                'cluster_id' => 'nullable|integer',
             ], $this->applicationMasterRules([
                 'asset_type_id',
                 'asset_category_id',
@@ -176,6 +178,8 @@ class InventoryController extends Controller
             'customer_id' => 'required|exists:users,id',
             'attachment' => 'nullable|file|max:20480',
             'backup_file' => 'nullable|file|max:20480',
+            'monitoring_mode' => 'nullable|in:push,pull,hybrid',
+            'cluster_id' => 'nullable|integer',
         ], $this->applicationMasterRules([
             'asset_type_id',
             'asset_category_id',
@@ -230,6 +234,25 @@ class InventoryController extends Controller
         $asset->update($data);
 
         return redirect()->route('inventory.assets.index')->with('success', 'Asset updated successfully.');
+    }
+
+    /**
+     * Generate / regenerate the push API token for a device (API Mode: push or hybrid).
+     * The plain token is shown once on the edit page; it is stored encrypted.
+     */
+    public function regenerateApiToken($id)
+    {
+        $user = auth()->user();
+        $device = $user->isAdmin()
+            ? Device::findOrFail($id)
+            : Device::where('customer_id', $user->id)->findOrFail($id);
+
+        $token = $device->regenerateApiToken();
+
+        return redirect()
+            ->route('inventory.assets.edit', $device->id)
+            ->with('success', 'New push API token generated. Update the device configuration with it.')
+            ->with('api_token_plain', $token);
     }
 
     public function assetsDestroy($id)

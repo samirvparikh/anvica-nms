@@ -159,9 +159,34 @@ class DevicePushApiController extends Controller
             ?? null;
     }
 
+    /**
+     * Every push endpoint resolves its device through here, so API mode and
+     * authentication are enforced in one place.
+     *
+     *  - Device in "pull" mode  → push rejected (403); NMS polls it instead.
+     *  - Device has an API token → X-Api-Key / api_key must match the token (401 otherwise).
+     *  - No token yet (legacy)  → previous behaviour: optional key compared to SNMP community.
+     */
     protected function authorizeDeviceApiKey(Request $request, array $payload, Device $device): Device
     {
-        $apiKey = $request->header('X-Api-Key') ?? $payload['api_key'] ?? $request->input('api_key');
+        if (! $device->acceptsPush()) {
+            abort(403, 'Device "'.$device->name.'" is configured for PULL mode; pushed data is not accepted. Change API Mode to Push or Hybrid.');
+        }
+
+        $apiKey = $request->header('X-Api-Key')
+            ?? $request->bearerToken()
+            ?? $payload['api_key']
+            ?? $request->input('api_key');
+        $apiKey = is_string($apiKey) ? trim($apiKey) : null;
+
+        if ($device->hasApiToken()) {
+            if (! $device->verifyApiToken($apiKey)) {
+                abort(401, 'Invalid or missing API token for this device.');
+            }
+
+            return $device;
+        }
+
         if ($apiKey && $device->snmp_community && $apiKey !== $device->snmp_community) {
             abort(401, 'Invalid API key.');
         }

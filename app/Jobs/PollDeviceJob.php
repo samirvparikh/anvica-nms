@@ -17,6 +17,6 @@ class PollDeviceJob implements ShouldQueue
 
     public function handle(MonitoringService $monitoringService): void
     {
-        $monitoringService->poll($this->device);
+        $monitoringService->pollIfDue($this->device);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Device;
 use App\Models\DeviceDowntimeEvent;
+use App\Services\Sla\SlaCalculatorService;
 use Carbon\Carbon;
 
 class DeviceDowntimeService
@@ -65,7 +66,23 @@ class DeviceDowntimeService
             'duration_seconds' => (int) $event->down_at->diffInSeconds($upAt),
         ]);
 
-        return $event->fresh();
+        $event = $event->fresh();
+        $this->classifyForSla($event);
+
+        return $event;
+    }
+
+    /**
+     * Mark the closed outage as inside / outside / partial of the SLA business window.
+     * Outside or partial outages are queued for an admin decision on the SLA dashboard.
+     */
+    protected function classifyForSla(DeviceDowntimeEvent $event): void
+    {
+        try {
+            app(SlaCalculatorService::class)->classify($event);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     protected function isDownStatus(string $status): bool

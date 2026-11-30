@@ -103,6 +103,21 @@
     </div>
 </div>
 
+@if(count($zoneSummary) > 0)
+<!-- Zone-wise device status -->
+<div class="chart-card" style="margin-bottom: 1.5rem;">
+    <div class="chart-header">
+        <div class="chart-title">
+            <h3>Zone-wise Device Status</h3>
+        </div>
+        <a href="{{ route('zones.index') }}" style="color: var(--primary); font-size: 0.85rem; font-weight: 600;">Zone / Cluster view <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
+    <div class="chart-body" style="height: {{ max(180, count($zoneSummary) * 42) }}px; position: relative;">
+        <canvas id="zoneStatusChart"></canvas>
+    </div>
+</div>
+@endif
+
 <!-- Bottom Row: Top Interfaces & Recent Alerts -->
 <div class="dashboard-bottom-grid">
     <!-- Top Interfaces -->
@@ -283,7 +298,7 @@
             data: {
                 labels: ['Up', 'Down', 'Warning', 'Unknown'],
                 datasets: [{
-                    data: [{{ $upDevices }}, {{ $downDevices }}, {{ $warningDevices }}, 0],
+                    data: [{{ $upDevices }}, {{ $downDevices }}, {{ $warningDevices }}, {{ $unknownDevices }}],
                     backgroundColor: ['#22c55e', '#ef4444', '#f97316', '#cbd5e1'],
                     borderWidth: 3,
                     borderColor: '#ffffff',
@@ -320,6 +335,70 @@
                 }
             }
         });
+
+        // ---- Click-through drill-downs -------------------------------------------------
+        const drillUrl = @json(route('dashboard.drilldown'));
+        const drillUser = @json(request()->query('user_id'));
+        const bandwidthTimestamps = @json($bandwidthTimestamps);
+
+        if (window.NmsDrilldown) {
+            // Status slice → list of devices in that state
+            NmsDrilldown.bindChart(deviceStatusChart, function (ctx) {
+                return NmsDrilldown.url(drillUrl, { type: 'status', value: ctx.label, user_id: drillUser });
+            });
+
+            // Bandwidth point → per-interface traffic at that sample time
+            if (bandwidthTimestamps.length) {
+                NmsDrilldown.bindChart(bandwidthChart, function (ctx) {
+                    const at = bandwidthTimestamps[ctx.index];
+                    return at ? NmsDrilldown.url(drillUrl, { type: 'bandwidth', value: at, user_id: drillUser }) : null;
+                });
+            }
+        }
+
+        const zoneCanvas = document.getElementById('zoneStatusChart');
+        if (zoneCanvas) {
+            const zones = @json($zoneSummary);
+            const series = [
+                { key: 'up', label: 'Up', color: '#22c55e' },
+                { key: 'warning', label: 'Warning', color: '#f97316' },
+                { key: 'down', label: 'Down', color: '#ef4444' },
+                { key: 'unknown', label: 'Unknown', color: '#cbd5e1' },
+            ];
+            const zoneChart = new Chart(zoneCanvas, {
+                type: 'bar',
+                data: {
+                    labels: zones.map(z => z.name),
+                    datasets: series.map(s => ({
+                        label: s.label,
+                        data: zones.map(z => z[s.key]),
+                        backgroundColor: s.color,
+                        borderRadius: 4,
+                        barThickness: 22,
+                    })),
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+                    scales: {
+                        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(226,232,240,0.5)' } },
+                        y: { stacked: true, grid: { display: false } },
+                    },
+                },
+            });
+
+            if (window.NmsDrilldown) {
+                // Segment → devices of that status in that zone
+                NmsDrilldown.bindChart(zoneChart, function (ctx) {
+                    const zone = zones[ctx.index];
+                    return zone ? NmsDrilldown.url(drillUrl, {
+                        type: 'status', value: ctx.datasetLabel, zone: zone.id || 'none', user_id: drillUser,
+                    }) : null;
+                });
+            }
+        }
     });
 </script>
 @endsection

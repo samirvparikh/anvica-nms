@@ -37,7 +37,11 @@ class MikrotikScriptService
     /**
      * @param  array{target_ip: string, snmp_community: string, nms_url: string, interface_indexes: array<int, string>}  $config
      */
-    public function generateForDevice(Device $device, array $config, ?string $vendorTemplate = null): string
+    /**
+     * $includeApiToken: embed the device push token (X-Api-Key). Only for the authenticated
+     * preview — never for the file published under public/scripts (world-readable).
+     */
+    public function generateForDevice(Device $device, array $config, ?string $vendorTemplate = null, bool $includeApiToken = false): string
     {
         $device->loadMissing([
             'vendor.script',
@@ -54,7 +58,19 @@ class MikrotikScriptService
         $replacements['{JSON_METRIC_LINES}'] = $this->jsonMetricLines($servicePoints, $codesByPointId);
         $replacements['{PING_BLOCK}'] = $this->pingBlock();
 
+        $apiToken = $includeApiToken && $device->exists && $device->hasApiToken() ? (string) $device->api_token : '';
+        $replacements['{API_TOKEN}'] = $this->escape($apiToken);
+
         $script = str_replace(array_keys($replacements), array_values($replacements), $template);
+
+        // Device has a push API token → every fetch must send it, otherwise NMS answers 401.
+        if ($apiToken !== '' && ! str_contains($script, 'X-Api-Key')) {
+            $script = str_replace(
+                'http-header-field="Content-Type: application/json"',
+                'http-header-field="Content-Type: application/json,X-Api-Key: '.$this->escape($apiToken).'"',
+                $script,
+            );
+        }
 
         return $this->cleanupScript($script);
     }

@@ -13,6 +13,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class UserScopeService
 {
+    public function __construct(
+        protected ?ZoneScopeService $zoneScope = null,
+    ) {}
+
     public function devicesQuery(User $user, ?int $customerId = null): Builder
     {
         if ($user->isAdmin()) {
@@ -22,10 +26,18 @@ class UserScopeService
                 $query->where('customer_id', $customerId);
             }
 
-            return $query;
+            return $this->applyZoneScope($query);
         }
 
-        return Device::where('customer_id', $user->id);
+        return $this->applyZoneScope(Device::where('customer_id', $user->id));
+    }
+
+    /**
+     * Apply the global Zone / Cluster filter selected in the header.
+     */
+    protected function applyZoneScope(Builder $query): Builder
+    {
+        return ($this->zoneScope ??= app(ZoneScopeService::class))->apply($query);
     }
 
     public function deviceIds(User $user, ?int $customerId = null): array
