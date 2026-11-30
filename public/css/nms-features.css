@@ -187,8 +187,42 @@ body.nms-drill-open { overflow: hidden; }
 .topo-search { position: relative; }
 .topo-search i { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem; }
 .topo-search input { height: 36px; padding: 0 0.75rem 0 2rem; border: 1px solid var(--border-color); border-radius: 8px; min-width: 240px; font-size: 0.85rem; }
-.topo-select { height: 36px; width: auto; min-width: 140px; font-size: 0.85rem; }
-.topo-btn { height: 36px; padding: 0 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; }
+/* Compact selects/inputs on the maps page (.form-control padding is too tall for these). */
+.topo-select,
+.topo-page-filter select.form-control,
+.topo-link-form .form-control {
+    height: 38px;
+    padding: 0 0.85rem;
+    font-size: 0.86rem;
+    line-height: 36px;
+    border-radius: 8px;
+    background-color: #fafafa;
+    color: var(--text-main, #1e293b);
+}
+.topo-select,
+.topo-page-filter select.form-control,
+.topo-link-form select.form-control {
+    width: auto;
+    padding-right: 2.2rem;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.8rem center;
+    background-size: 0.8rem;
+    cursor: pointer;
+    text-overflow: ellipsis;
+}
+.topo-select { min-width: 150px; }
+.topo-page-filter select.form-control { min-width: 200px; }
+.topo-link-form .form-control { width: 100%; }
+.topo-link-form select.form-control { width: 100%; }
+.topo-select:focus,
+.topo-page-filter select.form-control:focus,
+.topo-link-form .form-control:focus { background-color: #fff; border-color: var(--primary); outline: none; }
+.topo-search input { background: #fafafa; height: 38px; }
+.topo-search input:focus { outline: none; border-color: var(--primary); background: #fff; }
+.topo-btn { height: 38px; padding: 0 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; }
 .topo-toggle { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .topo-updated { font-size: 0.75rem; color: var(--text-muted); min-width: 120px; }
 .topo-main { display: grid; grid-template-columns: 1fr 300px; min-height: 560px; }
@@ -226,6 +260,6 @@ body.nms-drill-open { overflow: hidden; }
 .topo-link-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.9rem; align-items: end; padding-bottom: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); }
 .topo-link-form .form-group { margin: 0; }
 .topo-link-form label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
-.topo-link-submit .btn-add { height: 40px; width: 100%; }
+.topo-link-submit .btn-add { height: 38px; width: 100%; }
 .btn-icon-danger { border: none; background: var(--bg-down); color: var(--status-down); width: 30px; height: 30px; border-radius: 6px; cursor: pointer; }
 .btn-icon-danger:hover { background: #fee2e2; }

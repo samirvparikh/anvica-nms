@@ -161,6 +161,73 @@ class NmsFeatureUpdatesTest extends TestCase
         $this->actingAs($admin)->getJson('/maps/topology')->assertOk()->assertJsonCount(3, 'nodes')->assertJsonCount(3, 'edges');
     }
 
+    public function test_gps_coordinates_are_parsed_for_the_live_map(): void
+    {
+        $this->assertSame(['lat' => 23.0225, 'lng' => 72.5714], Device::parseCoordinates('23.0225, 72.5714'));
+        $this->assertSame(['lat' => 23.0225, 'lng' => 72.5714], Device::parseCoordinates(' 23.0225 72.5714 '));
+        $this->assertSame(['lat' => -33.9, 'lng' => 151.2], Device::parseCoordinates('-33.9,151.2'));
+        $this->assertNull(Device::parseCoordinates('95, 72'));
+        $this->assertNull(Device::parseCoordinates('0, 0'));
+        $this->assertNull(Device::parseCoordinates('Ahmedabad'));
+        $this->assertNull(Device::parseCoordinates(null));
+
+        $admin = User::factory()->admin()->create();
+        $this->device($admin->id, 'Geo-A', ['gps_coordinates' => '23.0225, 72.5714']);
+        $this->device($admin->id, 'Geo-B');
+
+        $nodes = collect(app(TopologyService::class)->graph($admin)['nodes'])->keyBy('label');
+        $this->assertSame(23.0225, $nodes['Geo-A']['lat']);
+        $this->assertSame(72.5714, $nodes['Geo-A']['lng']);
+        $this->assertNull($nodes['Geo-B']['lat']);
+    }
+
+    public function test_device_icon_follows_asset_type_then_name(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $types = [];
+        foreach (['Router', 'Switch', 'Access Point', 'Firewall', 'Server', 'Controller'] as $label) {
+            $types[$label] = ApplicationMaster::create(['type' => 'asset_type', 'name' => $label, 'value' => $label, 'status' => 1])->id;
+        }
+
+        $expect = [
+            ['Core-1', 'Router', 'router'],
+            ['Dist-1', 'Switch', 'switch'],
+            ['Lobby AP', 'Access Point', 'ap'],
+            ['Edge FW', 'Firewall', 'firewall'],
+            ['DB-01', 'Server', 'server'],
+            ['WLC', 'Controller', 'controller'],
+            ['Gate CCTV Camera', null, 'cctv'],
+            ['Rack UPS 3kVA', null, 'ups'],
+            ['Unknown box', null, 'other'],
+        ];
+
+        foreach ($expect as [$name, $type, $icon]) {
+            $device = $this->device($admin->id, $name, ['asset_type_id' => $type ? $types[$type] : null]);
+            $this->assertSame($icon, $device->iconKey(), $name);
+        }
+    }
+
+    public function test_admin_can_set_and_clear_device_location_from_map(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $device = $this->device($admin->id, 'Geo-Place');
+
+        $this->actingAs($admin)
+            ->postJson('/maps/geo/position', ['id' => $device->id, 'lat' => 23.0225123, 'lng' => 72.5714456])
+            ->assertOk()
+            ->assertJson(['gps_coordinates' => '23.022512, 72.571446']);
+        $this->assertSame('23.022512, 72.571446', DB::table('assets')->where('id', $device->id)->value('gps_coordinates'));
+
+        $this->postJson('/maps/geo/position', ['id' => $device->id, 'lat' => 123, 'lng' => 72])->assertUnprocessable();
+
+        $this->postJson('/maps/geo/position', ['id' => $device->id])->assertOk();
+        $this->assertNull(DB::table('assets')->where('id', $device->id)->value('gps_coordinates'));
+
+        $this->actingAs(User::factory()->create())
+            ->postJson('/maps/geo/position', ['id' => $device->id, 'lat' => 1, 'lng' => 1])
+            ->assertForbidden();
+    }
+
     // ---- 1 & 2. SLA window, decisions, drill-downs --------------------------------
 
     public function test_admin_can_decide_how_outside_window_outage_counts(): void

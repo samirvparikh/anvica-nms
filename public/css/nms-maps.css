@@ -1,0 +1,97 @@
+/* ------------------------------------------------------------------
+ * Live geographic map, device-type icons and the GPS picker.
+ * ------------------------------------------------------------------ */
+.topo-canvas-wrap[hidden] { display: none !important; }
+.topo-view-switch { display: inline-flex; background: #f1f5f9; border: 1px solid var(--border-color); border-radius: 10px; padding: 3px; gap: 2px; }
+.topo-view-btn { border: none; background: transparent; height: 30px; padding: 0 0.85rem; border-radius: 7px; font-size: 0.82rem; font-weight: 600; color: #64748b; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.topo-view-btn:hover { color: #0f172a; }
+.topo-view-btn.active { background: #fff; color: var(--primary-hover, #4d7c0f); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.geo-edit-toggle.is-on { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+.topo-btn[hidden] { display: none !important; }
+
+.geo-map-wrap { background: #e5e7eb; }
+.geo-map { z-index: 0; }
+.geo-map.geo-placing,
+.geo-map.geo-placing .leaflet-interactive { cursor: crosshair !important; }
+.geo-legend { z-index: 500; }
+.geo-legend i { width: 12px; height: 12px; border-radius: 50%; }
+.geo-legend i.dashed { width: 20px; height: 0; border-radius: 0; }
+.geo-legend-sep { width: 1px; align-self: stretch; background: var(--border-color); }
+
+/* Device pins */
+.geo-marker { background: none; border: none; }
+.geo-marker svg { position: relative; display: block; filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35)); transition: transform 0.15s ease; transform-origin: 50% 100%; }
+.geo-marker:hover svg { transform: scale(1.12); }
+.geo-marker-label { display: none; position: absolute; top: 57px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(255, 255, 255, 0.95); border: 1px solid #e2e8f0; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; color: #0f172a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.geo-show-labels .geo-marker-label { display: block; }
+.geo-pulse { position: absolute; left: 50%; top: 21px; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(220, 38, 38, 0.45); animation: geoPulse 1.6s ease-out infinite; pointer-events: none; }
+@keyframes geoPulse {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    100% { transform: scale(1.9); opacity: 0; }
+}
+.geo-editing .geo-marker { cursor: move; }
+
+.geo-cluster { background: none; border: none; }
+.geo-cluster span { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 0.9rem; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.3); }
+
+.geo-tooltip { font-size: 0.78rem; line-height: 1.4; border-radius: 8px; padding: 6px 9px; }
+.geo-link { cursor: pointer; }
+.geo-link-down { animation: geoDash 1s linear infinite; }
+@keyframes geoDash { to { stroke-dashoffset: -16; } }
+.geo-popup { font-size: 0.82rem; line-height: 1.5; }
+.geo-remove-btn { margin-top: 0.4rem; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 0.25rem 0.6rem; font-size: 0.78rem; cursor: pointer; }
+
+/* "Place device" hint + unplaced devices card */
+.geo-place-hint { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 600; background: #0f172a; color: #fff; padding: 0.5rem 0.9rem; border-radius: 8px; font-size: 0.82rem; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); display: flex; align-items: center; gap: 0.5rem; }
+.geo-place-hint[hidden] { display: none; }
+.geo-place-hint button { border: none; background: rgba(255, 255, 255, 0.15); color: #fff; border-radius: 5px; padding: 0.15rem 0.5rem; cursor: pointer; font-size: 0.75rem; }
+.geo-unplaced { position: absolute; top: 0.75rem; left: 3.4rem; z-index: 550; width: 260px; max-height: calc(100% - 4.5rem); display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12); overflow: hidden; }
+.geo-unplaced[hidden] { display: none; }
+.geo-unplaced-head { display: flex; align-items: center; gap: 0.45rem; width: 100%; border: none; background: #fff7ed; color: #9a3412; font-weight: 700; font-size: 0.8rem; padding: 0.55rem 0.75rem; cursor: pointer; text-align: left; }
+.geo-unplaced-head .geo-caret { margin-left: auto; font-size: 0.7rem; }
+.geo-count { background: #f97316; color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.7rem; }
+.geo-unplaced-body { overflow-y: auto; }
+.geo-unplaced-note { font-size: 0.72rem; color: var(--text-muted); padding: 0.5rem 0.75rem 0.25rem; margin: 0; line-height: 1.45; }
+.geo-unplaced ul { list-style: none; margin: 0; padding: 0.25rem 0.4rem 0.5rem; }
+.geo-unplaced li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem; border-radius: 7px; }
+.geo-unplaced li:hover { background: #f8fafc; }
+.geo-unplaced li.is-placing { background: #ecfccb; }
+.geo-unplaced li.is-flash { animation: geoFlash 0.5s ease 3; }
+@keyframes geoFlash { 50% { background: #fde68a; } }
+.geo-unplaced-name { flex: 1; min-width: 0; font-size: 0.8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-unplaced-name small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; }
+.geo-mini-icon svg,
+.topo-row-icon svg { width: 24px; height: 24px; display: block; }
+.geo-place-btn { border: 1px solid var(--primary); background: #fff; color: var(--primary-hover, #4d7c0f); border-radius: 6px; font-size: 0.72rem; font-weight: 600; padding: 0.2rem 0.55rem; cursor: pointer; }
+.geo-place-btn:hover { background: var(--primary); color: #fff; }
+
+/* Device icons in the side panel + node table */
+.topo-panel-icon svg { width: 34px; height: 34px; display: block; }
+.topo-row-icon { display: inline-block; vertical-align: middle; margin-right: 0.5rem; }
+
+@media (max-width: 640px) {
+    .geo-unplaced { left: 0.5rem; right: 0.5rem; width: auto; top: auto; bottom: 3.5rem; max-height: 45%; }
+    .topo-view-switch { width: 100%; }
+    .topo-view-btn { flex: 1; justify-content: center; }
+}
+
+/* GPS picker in the asset form */
+.gps-picker-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.4rem; font-size: 0.78rem; }
+.gps-picker-actions button { border: none; background: none; padding: 0; color: var(--primary-hover, #4d7c0f); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; }
+.gps-picker-actions button:hover { text-decoration: underline; }
+.gps-modal { position: fixed; inset: 0; z-index: 3000; background: rgba(15, 23, 42, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.gps-modal[hidden] { display: none; }
+.gps-modal-card { background: #fff; border-radius: 12px; width: min(900px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3); }
+.gps-modal-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); }
+.gps-modal-head h4 { margin: 0; font-size: 1rem; font-weight: 700; flex: 1; }
+.gps-modal-close { border: none; background: none; font-size: 1.2rem; color: #64748b; cursor: pointer; }
+.gps-modal-search { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; }
+.gps-modal-search input { flex: 1; height: 38px; border: 1px solid var(--border-color); border-radius: 8px; padding: 0 0.85rem; font-size: 0.86rem; }
+.gps-modal-search button { height: 38px; white-space: nowrap; }
+.gps-modal-results { list-style: none; margin: 0 1rem 0.5rem; padding: 0; max-height: 140px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; }
+.gps-modal-results:empty { display: none; }
+.gps-modal-results li { padding: 0.45rem 0.7rem; font-size: 0.8rem; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+.gps-modal-results li:hover { background: #f8fafc; }
+.gps-modal-map { height: 430px; max-height: 55vh; }
+.gps-modal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-top: 1px solid var(--border-color); font-size: 0.85rem; }
+.gps-modal-foot .gps-value { flex: 1; font-family: monospace; color: #334155; }

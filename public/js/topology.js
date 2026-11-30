@@ -54,17 +54,25 @@ document.addEventListener('DOMContentLoaded', function () {
         var item = {
             id: n.id,
             label: n.label,
-            title: n.label + '\n' + (n.ip || '') + '\nStatus: ' + (STATUS_LABEL[n.status] || n.status)
+            title: n.label + ' [' + (n.type || (window.NmsDeviceIcons ? NmsDeviceIcons.label(n.icon) : 'Device')) + ']' + '\n' + (n.ip || '') + '\nStatus: ' + (STATUS_LABEL[n.status] || n.status)
                 + (n.cpu !== null && n.cpu !== undefined ? '\nCPU: ' + n.cpu + '%' : '')
                 + (n.ram !== null && n.ram !== undefined ? '\nRAM: ' + n.ram + '%' : '')
                 + (n.last_seen ? '\nLast seen: ' + n.last_seen : ''),
-            shape: 'dot',
-            size: n.status === 'down' ? 20 : 16,
-            color: { background: n.color, border: n.status === 'down' ? '#7f1d1d' : '#ffffff', highlight: { background: n.color, border: '#0f172a' } },
-            borderWidth: 3,
             font: { color: '#0f172a', size: 13, face: 'Inter', strokeWidth: 3, strokeColor: '#ffffff' },
             hidden: !nodeVisible(n),
         };
+        if (window.NmsDeviceIcons) {
+            // Device picture (router / switch / cctv / ap / ups ...) coloured by status.
+            item.shape = 'image';
+            item.image = NmsDeviceIcons.dataUri(NmsDeviceIcons.badge(n.icon, n.color, { ring: n.status === 'down' ? '#7f1d1d' : '#ffffff' }));
+            item.size = n.status === 'down' ? 26 : 22;
+            item.shapeProperties = { interpolation: true };
+        } else {
+            item.shape = 'dot';
+            item.size = n.status === 'down' ? 20 : 16;
+            item.color = { background: n.color, border: '#ffffff' };
+            item.borderWidth = 3;
+        }
         if (n.x !== null && n.y !== null && n.x !== undefined) {
             item.x = n.x;
             item.y = n.y;
@@ -148,8 +156,11 @@ document.addEventListener('DOMContentLoaded', function () {
             var n = latest.nodes.find(function (x) { return x.id === selected.id; });
             if (!n) { selected = null; return renderPanel(); }
             var links = latest.edges.filter(function (e) { return e.from === n.id || e.to === n.id; });
+            var headIcon = window.NmsDeviceIcons
+                ? '<span class="topo-panel-icon">' + NmsDeviceIcons.badge(n.icon, n.color) + '</span>'
+                : '<span class="topo-dot" style="background:' + esc(n.color) + '"></span>';
             el.panel.innerHTML = ''
-                + '<div class="topo-panel-head"><span class="topo-dot" style="background:' + esc(n.color) + '"></span><h4>' + esc(n.label) + '</h4></div>'
+                + '<div class="topo-panel-head">' + headIcon + '<h4>' + esc(n.label) + '</h4></div>'
                 + '<dl class="topo-dl">'
                 + '<dt>Status</dt><dd>' + badge(n.status) + ' <small>(' + esc(n.health) + ')</small></dd>'
                 + '<dt>IP</dt><dd>' + esc(n.ip || '—') + '</dd>'
@@ -157,6 +168,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 + '<dt>Zone</dt><dd>' + esc(n.zone || '—') + '</dd>'
                 + '<dt>Cluster</dt><dd>' + esc(n.cluster || '—') + '</dd>'
                 + '<dt>Location</dt><dd>' + esc(n.location || '—') + '</dd>'
+                + '<dt>GPS</dt><dd>' + (n.lat !== null && n.lat !== undefined
+                    ? esc(n.lat.toFixed(6) + ', ' + n.lng.toFixed(6)) + ' <a href="https://www.google.com/maps?q=' + n.lat + ',' + n.lng + '" target="_blank" rel="noopener" title="Open in Google Maps"><i class="fa-solid fa-up-right-from-square"></i></a>'
+                    : '<span class="topo-muted">Not set</span>') + '</dd>'
                 + '<dt>API mode</dt><dd>' + esc(n.mode) + '</dd>'
                 + '<dt>CPU / RAM</dt><dd>' + esc(n.cpu !== null ? n.cpu + '%' : '—') + ' / ' + esc(n.ram !== null ? n.ram + '%' : '—') + '</dd>'
                 + '<dt>Last seen</dt><dd>' + esc(n.last_seen || 'Never') + (n.last_seen_ago ? ' <small>(' + esc(n.last_seen_ago) + ')</small>' : '') + '</dd>'
@@ -196,8 +210,9 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         el.tableBody.innerHTML = visible.map(function (n) {
+            var icon = window.NmsDeviceIcons ? '<span class="topo-row-icon">' + NmsDeviceIcons.badge(n.icon, n.color) + '</span>' : '';
             return '<tr data-node-id="' + n.id + '" class="topo-row">'
-                + '<td><strong>' + esc(n.label) + '</strong></td>'
+                + '<td>' + icon + '<strong>' + esc(n.label) + '</strong></td>'
                 + '<td>' + esc(n.ip || '—') + '</td>'
                 + '<td>' + badge(n.status) + '</td>'
                 + '<td>' + esc(n.zone || '—') + '</td>'
@@ -276,6 +291,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (firstLoad) populateFilters(data.nodes);
         if (el.updated) el.updated.textContent = 'Updated ' + new Date().toLocaleTimeString();
         firstLoad = false;
+        document.dispatchEvent(new CustomEvent('nms:topology-data', { detail: data }));
     }
 
     function load() {
@@ -304,7 +320,37 @@ document.addEventListener('DOMContentLoaded', function () {
             nodesDs.update(latest.nodes.map(function (n) { return { id: n.id, hidden: !nodeVisible(n) }; }));
         }
         renderTable(latest.nodes);
+        document.dispatchEvent(new CustomEvent('nms:topology-filter'));
     }
+
+    function geoActive() {
+        return window.NmsGeoMap && window.NmsGeoMap.active();
+    }
+
+    function selectNode(id, focus) {
+        selected = { kind: 'node', id: id };
+        renderPanel();
+        if (geoActive()) {
+            window.NmsGeoMap.focusNode(id);
+        } else if (network && focus) {
+            network.selectNodes([id]);
+            network.focus(id, { scale: 1.3, animation: { duration: 500 } });
+        }
+    }
+
+    // Shared with the live geographic map (geo-map.js).
+    window.NmsTopology = {
+        nodeVisible: nodeVisible,
+        data: function () { return latest; },
+        selectNode: function (id) { selected = { kind: 'node', id: id }; renderPanel(); },
+        selectEdge: function (id) { selected = { kind: 'edge', id: id }; renderPanel(); },
+        reload: load,
+        shown: function () {
+            if (!network) return;
+            network.redraw();
+            network.fit({ animation: false });
+        },
+    };
 
     if (el.statusFilter) el.statusFilter.addEventListener('change', refilter);
     if (el.zoneFilter) el.zoneFilter.addEventListener('change', refilter);
@@ -312,7 +358,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.getElementById('topoRefresh')?.addEventListener('click', load);
     document.getElementById('topoFit')?.addEventListener('click', function () {
-        if (network) network.fit({ animation: true });
+        if (geoActive()) {
+            window.NmsGeoMap.fit();
+        } else if (network) {
+            network.fit({ animation: true });
+        }
     });
 
     if (el.search) {
@@ -324,11 +374,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }) || latest.nodes.find(function (n) {
                 return String(n.label).toLowerCase().indexOf(q) !== -1 || String(n.ip || '').indexOf(q) !== -1;
             });
-            if (match && network) {
-                network.selectNodes([match.id]);
-                network.focus(match.id, { scale: 1.3, animation: { duration: 500 } });
-                selected = { kind: 'node', id: match.id };
-                renderPanel();
+            if (match) {
+                selectNode(match.id, true);
             }
         });
     }
@@ -336,13 +383,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (el.tableBody) {
         el.tableBody.addEventListener('click', function (e) {
             var row = e.target.closest('tr[data-node-id]');
-            if (!row || !network) return;
-            var id = parseInt(row.getAttribute('data-node-id'), 10);
-            network.selectNodes([id]);
-            network.focus(id, { scale: 1.3, animation: { duration: 500 } });
-            selected = { kind: 'node', id: id };
-            renderPanel();
-            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (!row) return;
+            selectNode(parseInt(row.getAttribute('data-node-id'), 10), true);
+            (document.querySelector('.topo-main') || container).scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
     }
 

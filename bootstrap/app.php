@@ -23,6 +23,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*')
                 // AJAX endpoints used by export buttons, chart drill-downs and the topology window
-                || ($request->expectsJson() && $request->is('export/*', '*/drilldown', 'maps/topology*', 'sla/outside-window/decide')),
+                || ($request->expectsJson() && $request->is('export/*', '*/drilldown', 'maps/topology*', 'maps/geo/*', 'sla/outside-window/decide')),
         );
     })->create();

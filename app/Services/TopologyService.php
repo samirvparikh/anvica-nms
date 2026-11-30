@@ -78,12 +78,17 @@ class TopologyService
     protected function node(Device $device, array $metrics): array
     {
         $status = $this->nodeStatus($device);
+        $coords = $device->coordinates();
 
         return [
             'id' => $device->id,
             'label' => $device->name,
             'ip' => $device->ip_address,
             'type' => $device->type,
+            'icon' => $device->iconKey(),
+            'lat' => $coords['lat'] ?? null,
+            'lng' => $coords['lng'] ?? null,
+            'address' => $device->address,
             'health' => $device->health_status ?? 'Unknown',
             'status' => $status,
             'color' => self::COLORS[$status === 'down' ? 'down' : $status],

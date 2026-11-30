@@ -3,12 +3,12 @@
 @section('content')
 <div class="page-header">
     <div class="page-title">
-        <h1>Live Topology &amp; Node Status</h1>
-        <p>Main monitoring window — links change colour live with interface status and utilisation.</p>
+        <h1>Live Map, Topology &amp; Node Status</h1>
+        <p>Devices shown at their installed location — pins and links change colour live with device and interface status.</p>
     </div>
     @if($isAdmin && $customers->isNotEmpty())
     <div class="page-actions">
-        <form method="GET" action="{{ route('maps.index') }}">
+        <form method="GET" action="{{ route('maps.index') }}" class="topo-page-filter">
             <select name="user_id" class="form-control" onchange="this.form.submit()">
                 <option value="">All customers</option>
                 @foreach($customers as $customer)
@@ -35,6 +35,10 @@
 <div class="topo-card">
     <div class="topo-toolbar">
         <div class="topo-toolbar-group">
+            <div class="topo-view-switch" role="tablist" aria-label="Map view">
+                <button type="button" class="topo-view-btn" data-map-view="geo" role="tab"><i class="fa-solid fa-map-location-dot"></i> Live Map</button>
+                <button type="button" class="topo-view-btn" data-map-view="topology" role="tab"><i class="fa-solid fa-diagram-project"></i> Topology</button>
+            </div>
             <div class="topo-search">
                 <i class="fa-solid fa-magnifying-glass"></i>
                 <input type="search" id="topoSearch" list="topoNodeList" placeholder="Find node by name or IP…" autocomplete="off">
@@ -57,13 +61,27 @@
             <button type="button" class="btn-secondary topo-btn" id="topoFit" title="Fit to screen"><i class="fa-solid fa-expand"></i></button>
             <button type="button" class="btn-secondary topo-btn" id="topoRefresh" title="Refresh now"><i class="fa-solid fa-rotate"></i></button>
             @if($isAdmin)
+                <button type="button" class="btn-secondary topo-btn geo-edit-toggle" id="geoEditToggle" aria-pressed="false" title="Drag pins to the installed location" hidden><i class="fa-solid fa-location-dot"></i> Edit locations</button>
                 <button type="button" class="btn-add topo-btn" id="topoSaveLayout" title="Save node positions"><i class="fa-solid fa-floppy-disk"></i> Save layout</button>
             @endif
         </div>
     </div>
 
     <div class="topo-main">
-        <div class="topo-canvas-wrap">
+        <div class="topo-canvas-wrap geo-map-wrap" id="geoMapWrap" hidden>
+            <div id="geoMap" class="topo-canvas geo-map"></div>
+            <div class="geo-place-hint" id="geoPlaceHint" hidden></div>
+            <div class="geo-unplaced" id="geoUnplaced" hidden></div>
+            <div class="topo-legend geo-legend">
+                <span><i style="background:#22c55e"></i> Up</span>
+                <span><i style="background:#f59e0b"></i> Warning</span>
+                <span><i style="background:#dc2626"></i> Down</span>
+                <span><i style="background:#94a3b8"></i> No data</span>
+                <span class="geo-legend-sep"></span>
+                <span><i class="dashed" style="border-color:#dc2626"></i> Link down</span>
+            </div>
+        </div>
+        <div class="topo-canvas-wrap" id="topoCanvasWrap">
             <div id="topologyCanvas" class="topo-canvas"></div>
             <div class="topo-empty" id="topoEmpty" hidden>
                 <i class="fa-solid fa-diagram-project"></i>
@@ -236,14 +254,23 @@
     </div>
 </div>
 
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
 <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
 <script>
 window.NmsTopologyConfig = {
     dataUrl: @json(route('maps.topology', array_filter(['user_id' => $customerId]))),
     savePositionsUrl: @json($isAdmin ? route('maps.topology.positions') : null),
+    geoPositionUrl: @json($isAdmin ? route('maps.geo.position') : null),
+    mapCenter: @json(config('monitoring.map_center')),
+    mapZoom: @json(config('monitoring.map_zoom')),
     interfaces: @json($interfacesByDevice),
     refreshMs: 15000,
 };
 </script>
+<script src="{{ asset('js/device-icons.js') }}"></script>
 <script src="{{ asset('js/topology.js') }}"></script>
+<script src="{{ asset('js/geo-map.js') }}"></script>
 @endsection

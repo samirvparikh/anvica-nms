@@ -250,6 +250,84 @@ class Device extends Asset
         return $this->masterLabel('cluster_id');
     }
 
+    /** Pattern accepted for gps_coordinates: "lat, lng" (comma or space separated, decimal degrees). */
+    public const GPS_PATTERN = '/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/';
+
+    /**
+     * Installed location parsed from gps_coordinates.
+     *
+     * @return array{lat: float, lng: float}|null
+     */
+    public function coordinates(): ?array
+    {
+        return self::parseCoordinates($this->gps_coordinates);
+    }
+
+    /**
+     * @return array{lat: float, lng: float}|null
+     */
+    public static function parseCoordinates(?string $value): ?array
+    {
+        if ($value === null || ! preg_match(self::GPS_PATTERN, $value, $m)) {
+            return null;
+        }
+
+        $lat = (float) $m[1];
+        $lng = (float) $m[2];
+
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || ($lat == 0.0 && $lng == 0.0)) {
+            return null;
+        }
+
+        return ['lat' => $lat, 'lng' => $lng];
+    }
+
+    public static function formatCoordinates(float $lat, float $lng): string
+    {
+        return sprintf('%.6f, %.6f', $lat, $lng);
+    }
+
+    /**
+     * Icon used on maps: router, switch, cctv, ap, ups, firewall, server, controller or other.
+     */
+    public function iconKey(): string
+    {
+        $rules = [
+            'cctv' => '/cctv|camera|\bnvr\b|\bdvr\b|\bipc\b|surveillance/',
+            'ups' => '/\bups\b|battery|inverter|power supply/',
+            'firewall' => '/firewall|fortigate|sophos|\butm\b|sonicwall|pfsense|checkpoint/',
+            'ap' => '/access ?point|\bap\b|wi-?fi|wireless|unifi|\bradio\b|\bcpe\b/',
+            'controller' => '/controller/',
+            'switch' => '/switch/',
+            'router' => '/router|mikrotik|gateway|modem|\bont\b|\bolt\b|routerboard/',
+            'server' => '/server|\bnas\b|storage|\bvm\b|hypervisor|esxi|\bhost\b/',
+        ];
+
+        // Asset type decides first; then category / name / manufacturer as a fallback.
+        $sources = [
+            (string) $this->type,
+            implode(' ', array_filter([
+                $this->masterLabel('asset_category_id'),
+                $this->name,
+                $this->manufacturer,
+            ])),
+        ];
+
+        foreach ($sources as $source) {
+            $haystack = strtolower($source);
+            if (trim($haystack) === '') {
+                continue;
+            }
+            foreach ($rules as $key => $pattern) {
+                if (preg_match($pattern, $haystack)) {
+                    return $key;
+                }
+            }
+        }
+
+        return 'other';
+    }
+
     public function getAssetIdAttribute(): ?string
     {
         return $this->asset_id_auto;

@@ -100,6 +100,29 @@ class MapController extends Controller
         return response()->json(['saved' => $saved]);
     }
 
+    /**
+     * Save (or clear) a device's installed location from the live map.
+     */
+    public function saveGeoPosition(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'id' => 'required|integer',
+            'lat' => 'nullable|required_with:lng|numeric|between:-90,90',
+            'lng' => 'nullable|required_with:lat|numeric|between:-180,180',
+        ]);
+
+        $allowed = array_flip($this->userScope->deviceIds($request->user()));
+        abort_unless(isset($allowed[(int) $validated['id']]), 404);
+
+        $value = isset($validated['lat'], $validated['lng'])
+            ? Device::formatCoordinates((float) $validated['lat'], (float) $validated['lng'])
+            : null;
+
+        Device::query()->whereKey($validated['id'])->update(['gps_coordinates' => $value]);
+
+        return response()->json(['saved' => true, 'gps_coordinates' => $value]);
+    }
+
     public function storeLink(Request $request)
     {
         $deviceIds = $this->userScope->deviceIds($request->user());

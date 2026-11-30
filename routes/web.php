@@ -188,6 +188,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/sla/settings', [SlaController::class, 'updateSettings'])->name('sla.settings.update');
 
         Route::post('/maps/topology/positions', [MapController::class, 'savePositions'])->name('maps.topology.positions');
+        Route::post('/maps/geo/position', [MapController::class, 'saveGeoPosition'])->name('maps.geo.position');
         Route::post('/maps/links', [MapController::class, 'storeLink'])->name('maps.links.store');
         Route::delete('/maps/links/{link}', [MapController::class, 'destroyLink'])->name('maps.links.destroy');
     });

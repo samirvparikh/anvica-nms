@@ -80,6 +80,7 @@ class InventoryController extends Controller
                 'backup_file' => 'nullable|file|max:20480',
                 'monitoring_mode' => 'nullable|in:push,pull,hybrid',
                 'cluster_id' => 'nullable|integer',
+                'gps_coordinates' => ['nullable', 'string', 'max:64', 'regex:'.\App\Models\Device::GPS_PATTERN],
             ], $this->applicationMasterRules([
                 'asset_type_id',
                 'asset_category_id',
@@ -90,7 +91,7 @@ class InventoryController extends Controller
                 'sla_policy_id',
                 'service_name_id',
             ])),
-            [],
+            ['gps_coordinates.regex' => 'GPS coordinates must be "latitude, longitude", e.g. 23.0225, 72.5714.'],
             [
                 'asset_name' => 'asset name',
                 'model_number' => 'model number',
@@ -180,6 +181,7 @@ class InventoryController extends Controller
             'backup_file' => 'nullable|file|max:20480',
             'monitoring_mode' => 'nullable|in:push,pull,hybrid',
             'cluster_id' => 'nullable|integer',
+            'gps_coordinates' => ['nullable', 'string', 'max:64', 'regex:'.\App\Models\Device::GPS_PATTERN],
         ], $this->applicationMasterRules([
             'asset_type_id',
             'asset_category_id',
@@ -189,7 +191,7 @@ class InventoryController extends Controller
             'site_location_id',
             'sla_policy_id',
             'service_name_id',
-        ])));
+        ])), ['gps_coordinates.regex' => 'GPS coordinates must be "latitude, longitude", e.g. 23.0225, 72.5714.']);
 
         $data = $request->except(['attachment', 'backup_file', 'ssh_enabled', 'telnet_enabled', 'auto_discover_snmp', 'auto_import_interfaces', 'auto_import_software', 'auto_import_config_backup', 'health_monitoring', 'health_score_calculation']);
 

@@ -555,4 +555,5 @@
         }
     });
 </script>
+<script src="{{ asset('js/gps-picker.js') }}"></script>
 @endsection
