@@ -790,40 +790,29 @@
                 }
             });
 
+            // Accordion: only the section containing the current page is open;
+            // opening another section closes all the rest.
             var navSections = document.querySelectorAll('.nav-section[data-section]');
-            var navSectionsStorageKey = 'navSectionsState';
+            localStorage.removeItem('navSectionsState');
 
-            function getNavSectionsState() {
-                try {
-                    return JSON.parse(localStorage.getItem(navSectionsStorageKey) || '{}');
-                } catch (e) {
-                    return {};
-                }
-            }
-
-            function saveNavSectionState(sectionId, expanded) {
-                var state = getNavSectionsState();
-                state[sectionId] = expanded;
-                localStorage.setItem(navSectionsStorageKey, JSON.stringify(state));
-            }
-
-            navSections.forEach(function (section) {
-                var sectionId = section.getAttribute('data-section');
-                var toggle = section.querySelector('.nav-section-toggle');
-                var hasActive = section.querySelector('.nav-link.active');
-                var stored = getNavSectionsState()[sectionId];
-                var expanded = !!hasActive || stored === true;
-
+            function setSectionExpanded(section, expanded) {
                 section.classList.toggle('is-expanded', expanded);
+                var toggle = section.querySelector('.nav-section-toggle');
                 if (toggle) {
                     toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
                 }
+            }
+
+            navSections.forEach(function (section) {
+                var toggle = section.querySelector('.nav-section-toggle');
+                setSectionExpanded(section, !!section.querySelector('.nav-link.active'));
 
                 if (toggle) {
                     toggle.addEventListener('click', function () {
-                        var isExpanded = section.classList.toggle('is-expanded');
-                        toggle.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
-                        saveNavSectionState(sectionId, isExpanded);
+                        var willExpand = !section.classList.contains('is-expanded');
+                        navSections.forEach(function (other) {
+                            setSectionExpanded(other, other === section ? willExpand : false);
+                        });
                     });
                 }
             });

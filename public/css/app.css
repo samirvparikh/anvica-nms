@@ -443,7 +443,7 @@ a.logo-icon:hover {
 .nav-link svg {
     width: 15px;
     height: 15px;
-    color: #64748b;
+    color: #ced3db;
     transition: var(--transition);
     flex-shrink: 0;
 }
@@ -455,6 +455,8 @@ a.logo-icon:hover {
     margin-right: 0 !important;
     text-align: center;
     flex-shrink: 0;
+    color: #ced3db;
+    transition: var(--transition);
 }
 
 .nav-link:hover {
@@ -462,7 +464,9 @@ a.logo-icon:hover {
     color: white;
 }
 
-.nav-link:hover svg {
+.nav-link:hover svg,
+.nav-link:hover i.fa-solid,
+.nav-link:hover i.fa-regular {
     color: white;
 }
 
@@ -474,7 +478,9 @@ a.logo-icon:hover {
     border-radius: 0 8px 8px 0;
 }
 
-.nav-link.active svg {
+.nav-link.active svg,
+.nav-link.active i.fa-solid,
+.nav-link.active i.fa-regular {
     color: var(--primary);
 }
 
@@ -530,6 +536,24 @@ a.logo-icon:hover {
     justify-content: center;
     padding: 0.65rem;
     gap: 0;
+}
+
+.app-wrapper.sidebar-collapsed .nav-link svg,
+.app-wrapper.sidebar-collapsed .nav-link i.fa-solid,
+.app-wrapper.sidebar-collapsed .nav-link i.fa-regular {
+    color: #ced3db;
+}
+
+.app-wrapper.sidebar-collapsed .nav-link:hover svg,
+.app-wrapper.sidebar-collapsed .nav-link:hover i.fa-solid,
+.app-wrapper.sidebar-collapsed .nav-link:hover i.fa-regular {
+    color: white;
+}
+
+.app-wrapper.sidebar-collapsed .nav-link.active svg,
+.app-wrapper.sidebar-collapsed .nav-link.active i.fa-solid,
+.app-wrapper.sidebar-collapsed .nav-link.active i.fa-regular {
+    color: var(--primary);
 }
 
 .app-wrapper.sidebar-collapsed .nav-section-title {
