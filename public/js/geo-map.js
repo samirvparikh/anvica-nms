@@ -18,7 +18,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     var STATUS_LABEL = { up: 'Up', warning: 'Warning', down: 'Down', unknown: 'No data', critical: 'Critical' };
-    var STATUS_RANK = { down: 4, warning: 3, unknown: 2, up: 1 };
     var STATUS_COLOR = { down: '#dc2626', warning: '#f59e0b', unknown: '#94a3b8', up: '#22c55e' };
 
     var el = {
@@ -115,16 +114,52 @@ document.addEventListener('DOMContentLoaded', function () {
         return true;
     }
 
+    /**
+     * Cluster = donut split by status (each slice in its status colour), total in the centre,
+     * and one coloured count bubble per status underneath.
+     */
     function clusterIcon(cluster) {
-        var worst = 'up';
+        var counts = { down: 0, warning: 0, unknown: 0, up: 0 };
         cluster.getAllChildMarkers().forEach(function (m) {
-            var s = m.options.nmsStatus || 'unknown';
-            if ((STATUS_RANK[s] || 0) > (STATUS_RANK[worst] || 0)) worst = s;
+            var s = m.options.nmsStatus;
+            counts[counts.hasOwnProperty(s) ? s : 'unknown']++;
         });
+        var total = cluster.getChildCount();
+        var order = ['down', 'warning', 'unknown', 'up'];
+        var present = order.filter(function (s) { return counts[s] > 0; });
+
+        // Donut slices (stroke-dasharray on a circle, starting at 12 o'clock).
+        var r = 18;
+        var circ = 2 * Math.PI * r;
+        var offset = 0;
+        var slices = present.map(function (s) {
+            var len = circ * counts[s] / total;
+            var gap = present.length > 1 ? Math.min(1.5, len / 3) : 0;
+            var seg = '<circle cx="24" cy="24" r="' + r + '" fill="none" stroke="' + STATUS_COLOR[s] + '" stroke-width="8"'
+                + ' stroke-dasharray="' + Math.max(0, len - gap).toFixed(2) + ' ' + (circ - Math.max(0, len - gap)).toFixed(2) + '"'
+                + ' stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 24 24)"/>';
+            offset += len;
+            return seg;
+        }).join('');
+
+        var donut = '<svg width="48" height="48" viewBox="0 0 48 48">'
+            + '<circle cx="24" cy="24" r="23" fill="#fff"/>'
+            + slices
+            + '<text x="24" y="24" text-anchor="middle" dominant-baseline="central" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">' + total + '</text>'
+            + '</svg>';
+
+        var chips = '<span class="geo-cluster-chips">' + present.map(function (s) {
+            return '<b style="background:' + STATUS_COLOR[s] + '">' + counts[s] + '</b>';
+        }).join('') + '</span>';
+
+        var title = present.map(function (s) { return counts[s] + ' ' + STATUS_LABEL[s]; }).join(', ');
+        var chipWidth = Math.max(48, present.length * 24);
+
         return L.divIcon({
-            className: 'geo-cluster',
-            html: '<span style="background:' + STATUS_COLOR[worst] + '">' + cluster.getChildCount() + '</span>',
-            iconSize: [42, 42],
+            className: 'geo-cluster' + (counts.down ? ' has-down' : ''),
+            html: '<span class="geo-cluster-inner" title="' + esc(title) + '">' + donut + chips + '</span>',
+            iconSize: [chipWidth, 70],
+            iconAnchor: [chipWidth / 2, 24],
         });
     }
 
